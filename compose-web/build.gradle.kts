@@ -1,3 +1,7 @@
+@file:OptIn(ExperimentalWasmDsl::class)
+
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     kotlin("multiplatform")
     id("kotlinx-serialization")
@@ -10,7 +14,6 @@ version = "1.0-SNAPSHOT"
 
 kotlin {
     wasmJs {
-        moduleName = "confetti"
         browser {
             commonWebpackConfig {
                 outputFileName = "confetti.js"
@@ -35,8 +38,4 @@ kotlin {
             }
         }
     }
-}
-
-compose.experimental {
-    web.application {}
 }
