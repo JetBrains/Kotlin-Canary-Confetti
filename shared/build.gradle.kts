@@ -24,7 +24,7 @@ dependencies {
 
 kotlin {
     wasmJs {
-        moduleName = "confetti"
+        outputModuleName.set("confetti")
         browser {
             commonWebpackConfig {
                 outputFileName = "confetti.js"
@@ -269,7 +269,7 @@ kotlin.sourceSets.all {
     languageSettings.optIn("kotlin.experimental.ExperimentalObjCName")
 }
 
-tasks.create("runJvmMain", JavaExec::class.java) {
+tasks.register("runJvmMain", JavaExec::class) {
     val jars = files().apply {
         from(configurations.getByName("jvmRuntimeClasspath"))
         from(tasks.named("jvmJar"))
