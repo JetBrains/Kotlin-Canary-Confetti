@@ -8,7 +8,41 @@ buildscript {
     }
 }
 
+tasks.register("cleanupIOSKeychain") {
+    doLast {
+        if (System.getProperty("os.name").lowercase().contains("mac")) {
+            println("Cleaning up iOS keychains to prevent TeamCity conflicts...")
+            try {
+                val keychainName = "custom.keychain-db"
+                val process = ProcessBuilder("security", "list-keychains")
+                    .redirectErrorStream(true)
+                    .start()
+
+                val output = process.inputStream.bufferedReader().readText()
+                process.waitFor()
+
+                if (output.contains(keychainName)) {
+                    println("Found existing keychain '$keychainName', deleting it...")
+                    val deleteProcess = ProcessBuilder("security", "delete-keychain", keychainName)
+                        .redirectErrorStream(true)
+                        .start()
+                    deleteProcess.waitFor()
+                    println("Keychain '$keychainName' deleted successfully")
+                } else {
+                    println("No conflicting keychain found")
+                }
+            } catch (e: Exception) {
+                println("Warning: Could not clean up keychains: ${e.message}")
+                // Don't fail the build if keychain cleanup fails
+            }
+        } else {
+            println("Skipping keychain cleanup on non-macOS system")
+        }
+    }
+}
+
 tasks.register("setupCredentials") {
+    dependsOn("cleanupIOSKeychain")
     fun File.writeEnv(name: String) {
         parentFile.mkdirs()
         writeText(System.getenv(name))
