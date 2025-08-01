@@ -123,6 +123,7 @@ class ApolloClientCache : KoinComponent {
             .addHttpHeader("conference", conference)
             .normalizedCache(
                 normalizedCacheFactory,
+                enableOptimisticUpdates = true,
                 writeToCacheAsynchronously = writeToCacheAsynchronously,
                 cacheResolver = CacheControlCacheResolver(
                     SchemaCoordinatesMaxAgeProvider(
@@ -149,7 +150,7 @@ class ApolloClientCache : KoinComponent {
         _clients.clear()
     }
 
-    fun clear() {
+    suspend fun clear() {
         _clients.values.forEach {
             it.apolloStore.clearAll()
             it.close()

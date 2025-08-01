@@ -1,10 +1,12 @@
 
 @file:Suppress("UnstableApiUsage", "DEPRECATION")
+@file:OptIn(ExperimentalHorologistApi::class)
 
 package dev.johnoreilly.confetti.wear.surfaces
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.google.android.horologist.annotations.ExperimentalHorologistApi
 import com.google.android.horologist.screenshots.tiles.TileLayoutPreview
 import dev.johnoreilly.confetti.GetBookmarkedSessionsQuery
 import dev.johnoreilly.confetti.wear.preview.TestFixtures
@@ -30,11 +32,11 @@ class TileScreenshotTest(override val device: WearDevice) : BaseScreenshotTest()
             val tileState = remember {
                 CurrentSessionsData(
                     GetBookmarkedSessionsQuery.Config(
+                        __typename = "Conference",
                         TestFixtures.kotlinConf2023.id,
                         "",
                         TestFixtures.kotlinConf2023.days,
                         TestFixtures.kotlinConf2023.name,
-                        __typename = "Conference",
                     ),
                     listOf(
                         TestFixtures.sessionDetails
@@ -60,11 +62,11 @@ class TileScreenshotTest(override val device: WearDevice) : BaseScreenshotTest()
             val tileState = remember {
                 ConfettiTileData.NotLoggedIn(
                     GetBookmarkedSessionsQuery.Config(
+                        __typename = "Conference",
                         TestFixtures.kotlinConf2023.id,
                         "",
                         TestFixtures.kotlinConf2023.days,
                         TestFixtures.kotlinConf2023.name,
-                        __typename = "Conference",
                     )
                 )
             }
