@@ -1,5 +1,6 @@
 @file:OptIn(ExperimentalWasmDsl::class)
 
+import org.jetbrains.compose.web.tasks.WebCompatibilityTask
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -37,6 +38,12 @@ kotlin {
         tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
             from(projects.shared.dependencyProject.file("src/commonMain/composeResources"))
         }
+    }
+
+    // Temporary workaround if a custom outputFileName is specified
+    project.tasks.withType<WebCompatibilityTask>().configureEach {
+        jsOutputName.set("confetti.js")
+        wasmOutputName.set("confetti.js")
     }
 
     sourceSets {
