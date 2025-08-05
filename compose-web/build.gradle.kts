@@ -26,6 +26,19 @@ kotlin {
         }
     }
 
+    js {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "confetti.js"
+            }
+        }
+        binaries.executable()
+
+        tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
+            from(projects.shared.dependencyProject.file("src/commonMain/composeResources"))
+        }
+    }
+
     sourceSets {
         commonMain {
             dependencies {

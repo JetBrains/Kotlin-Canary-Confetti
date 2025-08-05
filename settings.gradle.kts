@@ -13,6 +13,7 @@ pluginManagement {
             }
             mavenCentral()
             maven("https://maven.pkg.jetbrains.space/kotlin/p/wasm/experimental")
+            maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
             exclusiveContent {
                 forRepository { it.maven("https://storage.googleapis.com/apollo-snapshots/m2") }
                 filter {

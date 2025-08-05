@@ -30,7 +30,15 @@ kotlin {
                 outputFileName = "confetti.js"
             }
         }
-        binaries.executable()
+    }
+
+    js {
+        outputModuleName.set("confetti")
+        browser {
+            commonWebpackConfig {
+                outputFileName = "confetti.js"
+            }
+        }
     }
 
     androidTarget()
@@ -85,7 +93,7 @@ kotlin {
 
                 api(libs.kermit)
 
-                implementation(compose.ui)
+                implementation(compose.ui) { version { strictly("1.9.0+dev2730") } }
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)

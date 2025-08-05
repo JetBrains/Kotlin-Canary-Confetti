@@ -14,7 +14,7 @@ import com.russhwolf.settings.observable.makeObservable
 import dev.johnoreilly.confetti.auth.Authentication
 import dev.johnoreilly.confetti.dev.johnoreilly.confetti.work.SessionNotificationSender
 import dev.johnoreilly.confetti.utils.DateService
-import dev.johnoreilly.confetti.utils.WasmDateService
+import dev.johnoreilly.confetti.utils.WebDateService
 import dev.johnoreilly.confetti.work.NotificationSender
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
@@ -24,7 +24,7 @@ import org.koin.dsl.module
 actual fun platformModule() = module {
     single<Authentication> { Authentication.Disabled }
     single<FlowSettings> {  StorageSettings().makeObservable().toFlowSettings() }
-    singleOf(::WasmDateService) { bind<DateService>() }
+    singleOf(::WebDateService) { bind<DateService>() }
     single<FetchPolicy> {
         FetchPolicy.CacheAndNetwork
     }
