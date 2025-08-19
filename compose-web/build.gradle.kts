@@ -40,12 +40,6 @@ kotlin {
         }
     }
 
-    // Temporary workaround if a custom outputFileName is specified
-    project.tasks.withType<WebCompatibilityTask>().configureEach {
-        jsOutputName.set("confetti.js")
-        wasmOutputName.set("confetti.js")
-    }
-
     sourceSets {
         commonMain {
             dependencies {
