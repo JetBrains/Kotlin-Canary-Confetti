@@ -93,7 +93,7 @@ kotlin {
 
                 api(libs.kermit)
 
-                implementation(compose.ui) { version { strictly("1.9.0+dev2730") } }
+                implementation(compose.ui)
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)
