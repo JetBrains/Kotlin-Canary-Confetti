@@ -1,6 +1,5 @@
 @file:OptIn(ExperimentalWasmDsl::class)
 
-import org.jetbrains.compose.web.tasks.WebCompatibilityTask
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
