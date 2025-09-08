@@ -181,6 +181,16 @@ kotlin {
             }
         }
 
+        val webMain by getting {
+            dependencies {
+            }
+        }
+
+        val jsMain by getting {
+            dependencies {
+            }
+        }
+
         val wasmJsMain by getting {
             dependencies {
             }
