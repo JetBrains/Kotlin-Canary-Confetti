@@ -1,5 +1,19 @@
 [versions]
 kotlin = "2.2.20-RC2"
+
+compose-multiplatform = "1.9.0-beta03"
+composeLifecyleRuntime="2.9.2"
+
+compose = "1.8.3" # android
+compose-material3 = "1.3.2" # android
+nav-compose = "2.9.2" # android
+lifecycle = "2.9.2" # android
+androidx-lifecycle = "2.9.2" # android
+lifecycle-livedata-ktx = "2.9.2" # android
+activity-compose = "1.10.1" # android
+
+compose-hot-reload = "1.0.0-beta03"
+
 ksp = "2.2.20-Beta2-2.0.2"
 kotlinx-coroutines = "1.10.2"
 kotlinx-datetime = "0.6.0"
@@ -8,16 +22,9 @@ apollo-kotlin-execution = "0.1.1-SNAPSHOT-fd7fa806b95c5b9046494989a7dd478c47237e
 compatPatrouille = "0.0.0"
 
 agp = "8.11.1"
-activity-compose = "1.10.1"
-androidx-lifecycle = "2.9.2"
 androidx-datastore = "1.1.7"
 apollo = "4.3.2"
 apollo-cache = "1.0.0-alpha.4"
-compose = "1.8.3"
-compose-hot-reload = "1.0.0-beta03"
-composeLifecyleRuntime="2.9.2"
-compose-multiplatform = "1.9.0-beta03"
-compose-material3 = "1.3.2"
 composeWindowSize = "0.5.0"
 credentials = "1.5.0"
 decompose = "3.4.0-alpha03"
@@ -31,11 +38,9 @@ kermit = "2.0.6"
 kmmbridge = "0.5.7"
 koin = "4.1.0"
 kotlinx-coroutines-play-services = "1.10.2"
-lifecycle = "2.9.2"
-lifecycle-livedata-ktx = "2.9.2"
+
 materialkolor = "3.0.0"
 multiplatform-settings = "1.3.0"
-nav-compose = "2.9.2"
 okio = "3.15.0"
 permissions = "0.19.1"
 permissionsCompose = "0.19.1"
