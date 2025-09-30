@@ -4,10 +4,12 @@ import dev.johnoreilly.confetti.fragment.SessionDetails
 import dev.johnoreilly.confetti.fragment.SpeakerDetails
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlin.time.ExperimentalTime
 
 fun SessionDetails.isBreak() = this.type == "break"
 fun SessionDetails.isService() = this.type == "service"
 
+@OptIn(ExperimentalTime::class)
 fun SessionDetails.isLightning() = !isService() &&
     endsAt.toInstant(TimeZone.UTC)
     .minus(startsAt.toInstant(TimeZone.UTC))

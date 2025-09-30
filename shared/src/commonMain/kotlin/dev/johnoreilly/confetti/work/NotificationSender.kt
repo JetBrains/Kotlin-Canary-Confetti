@@ -8,12 +8,14 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.until
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ExperimentalTime
 
 interface NotificationSender {
     sealed interface Selector {
         fun matches(now: LocalDateTime, session: SessionDetails): Boolean
     }
     data class Today(val within: Duration = 15.minutes): Selector {
+        @OptIn(ExperimentalTime::class)
         override fun matches(
             now: LocalDateTime,
             session: SessionDetails

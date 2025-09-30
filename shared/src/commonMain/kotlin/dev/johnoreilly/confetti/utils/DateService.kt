@@ -10,12 +10,14 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ExperimentalTime
 
 interface DateService {
     // TODO create this in the correct TimeZone to avoid later calculations
     fun now(): LocalDateTime
 }
 
+@OptIn(ExperimentalTime::class)
 fun DateService.nowInstant(timeZone: TimeZone = TimeZone.currentSystemDefault()) =
     now().toInstant(timeZone)
 
