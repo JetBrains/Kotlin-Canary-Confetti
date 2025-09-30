@@ -11,6 +11,7 @@ import dev.johnoreilly.confetti.backend.import.Sessionize.importDevFestVenice202
 import dev.johnoreilly.confetti.backend.import.Sessionize.importDroidconLisbon2023
 import dev.johnoreilly.confetti.backend.import.Sessionize.importDroidconLisbon2024
 import dev.johnoreilly.confetti.backend.import.Sessionize.importDroidconLondon2024
+import dev.johnoreilly.confetti.backend.import.Sessionize.importDroidconLondon2025
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.application.install
@@ -136,6 +137,7 @@ private suspend fun update(conf: String?): Int {
         ConferenceId.AndroidMakers2024 -> Sessionize.importAndroidMakers2024()
         ConferenceId.KotlinConf2024 -> Sessionize.importKotlinConf2024()
         ConferenceId.DroidconBerlin2024 -> Sessionize.importDroidconBerlin2024()
+        ConferenceId.DroidconBerlin2025 -> Sessionize.importDroidconBerlin2025()
         ConferenceId.DevFestLille2024 -> DevfestLille.import()
         ConferenceId.DroidConLisbon2024 -> importDroidconLisbon2024()
         ConferenceId.DroidConLondon2024 -> importDroidconLondon2024()
@@ -143,6 +145,7 @@ private suspend fun update(conf: String?): Int {
         ConferenceId.DevFestWarsaw2024 -> Sessionize.importDevFestWarsaw2024()
         ConferenceId.AndroidMakers2025 -> Sessionize.importAndroidMakers2025()
         ConferenceId.KotlinConf2025 -> Sessionize.importKotlinConf2025()
+        ConferenceId.DroidConLondon2025 -> importDroidconLondon2025()
         null -> error("")
     }
 }

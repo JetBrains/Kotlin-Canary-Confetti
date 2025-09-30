@@ -406,6 +406,16 @@ object Sessionize {
         )
     }
 
+    suspend fun importDroidconBerlin2025(): Int {
+        return importDroidconBerlin(
+            ConferenceId.DroidconBerlin2025.id,
+            "droidcon Berlin 2025",
+            "https://sessionize.com/api/v2/ove96gci/view/All",
+            "0xFFFFBE29"
+        )
+    }
+
+
     private val businessDesignCenter = DVenue(
         id = "main",
         name = "Business Design Center",
@@ -772,6 +782,19 @@ object Sessionize {
             config = DConfig(
                 id = ConferenceId.DroidConLondon2024.id,
                 name = "droidcon London 2024",
+                timeZone = "Europe/London",
+                themeColor = "0xFF75E1C6"
+            ),
+            venue = businessDesignCenter,
+        )
+    }
+
+    suspend fun importDroidconLondon2025(): Int {
+        return writeData(
+            getData(url = "https://sessionize.com/api/v2/4l4dqh27/view/All", zoneId = "Europe/London"),
+            config = DConfig(
+                id = ConferenceId.DroidConLondon2025.id,
+                name = "droidcon London 2025",
                 timeZone = "Europe/London",
                 themeColor = "0xFF75E1C6"
             ),
