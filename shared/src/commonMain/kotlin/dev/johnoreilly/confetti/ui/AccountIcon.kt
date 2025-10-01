@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import coil3.compose.AsyncImage
 import confetti.shared.generated.resources.Res
 import confetti.shared.generated.resources.recommendations
@@ -45,7 +46,7 @@ fun AccountIcon(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    IconButton(onClick = { showMenu = !showMenu }) {
+    IconButton(modifier = Modifier.testTag("AvatarButton"), onClick = { showMenu = !showMenu }) {
         when {
             info?.photoUrl != null -> {
                 AsyncImage(
@@ -70,7 +71,8 @@ fun AccountIcon(
 
     DropdownMenu(
         expanded = showMenu,
-        onDismissRequest = { showMenu = false }
+        onDismissRequest = { showMenu = false },
+        modifier = Modifier.testTag("AccountMenu")
     ) {
         if (info != null) {
             DropdownMenuItem(
@@ -78,7 +80,8 @@ fun AccountIcon(
                 onClick = {
                     onSignOut()
                     showMenu = false
-                }
+                },
+                modifier = Modifier.testTag("MenuItemSignOut")
             )
         } else {
             DropdownMenuItem(
@@ -86,7 +89,8 @@ fun AccountIcon(
                 onClick = {
                     showMenu = false
                     onSignIn()
-                }
+                },
+                modifier = Modifier.testTag("MenuItemSignIn")
             )
         }
         DropdownMenuItem(
@@ -94,7 +98,8 @@ fun AccountIcon(
             onClick = {
                 showMenu = false
                 onSwitchConference()
-            }
+            },
+            modifier = Modifier.testTag("MenuItemSwitchConference")
         )
 
         if (showRecommendationsOption) {
@@ -112,7 +117,8 @@ fun AccountIcon(
             onClick = {
                 showMenu = false
                 onShowSettings()
-            }
+            },
+            modifier = Modifier.testTag("MenuItemSettings")
         )
 //        if (wearSettingsUiState.showInstallOnWear) {
 //            DropdownMenuItem(

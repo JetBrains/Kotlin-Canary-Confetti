@@ -40,6 +40,7 @@ import okhttp3.Request
 import okhttp3.coroutines.executeAsync
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ExperimentalTime
 
 private val timeZone = "Europe/Paris"
 
@@ -481,6 +482,7 @@ class DevFestNantes(
         ROOM_L_ATELIER
     )
 
+    @OptIn(ExperimentalTime::class)
     private operator fun LocalDateTime.plus(duration: Duration): LocalDateTime {
         return toInstant(TimeZone.UTC).plus(duration).toLocalDateTime(TimeZone.UTC)
     }
