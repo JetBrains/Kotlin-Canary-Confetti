@@ -105,7 +105,7 @@ fun ConferenceCard(
                     navigateToConference(conference)
                 })
                 .fillMaxWidth()
-                .testTag(conference.id)
+                .testTag("conference_"+conference.id),
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
