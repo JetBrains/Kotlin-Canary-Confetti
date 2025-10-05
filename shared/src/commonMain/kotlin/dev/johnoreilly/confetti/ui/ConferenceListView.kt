@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,12 +28,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import co.touchlab.kermit.platformLogWriter
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import conferenceDayMonthFormat
 import dev.johnoreilly.confetti.GetConferencesQuery
 import dev.johnoreilly.confetti.decompose.ConferencesComponent
 import dev.johnoreilly.confetti.ui.component.LoadingView
 import kotlinx.datetime.LocalDate
+
 
 
 
@@ -68,6 +71,7 @@ fun ConferenceListView(component: ConferencesComponent) {
             ConferencesComponent.Loading -> LoadingView()
 
             is ConferencesComponent.Success -> {
+                LaunchedEffect(Unit) { println("Listview is loaded") }
                 LazyColumn(Modifier.padding(it)) {
                     val conferenceListByYear = uiState1.conferenceListByYear
                     conferenceListByYear.keys.sortedDescending().forEach { year ->
