@@ -1,22 +1,22 @@
 [versions]
-kotlin = "2.2.21"
+kotlin = "2.3.0"
 
-compose-multiplatform = "1.10.0-beta01"
-composeLifecyleRuntime="2.10.0-alpha04"
-compose-material3 = "1.10.0-alpha04"
+compose-multiplatform = "1.10.0"
+composeLifecyleRuntime="2.10.0-alpha06"
+compose-material3 = "1.10.0-alpha05"
 
-compose = "1.9.4" # android
+compose = "1.10.1" # android
 material3 = "1.4.0" # android
 nav-compose = "2.9.6" # android
-lifecycle = "2.9.4" # android
-androidx-lifecycle = "2.9.4" # android
-lifecycle-livedata-ktx = "2.9.4" # android
-activity-compose = "1.10.1" # android
+lifecycle = "2.10.0" # android
+androidx-lifecycle = "2.10.0" # android
+lifecycle-livedata-ktx = "2.10.0" # android
+activity-compose = "1.12.2" # android
 
 ksp = "2.2.21-2.0.4"
 kotlinx-coroutines = "1.10.2"
 kotlinx-datetime = "0.7.1-0.6.x-compat"
-kotlinx-serialization = "1.9.0"
+kotlinx-serialization = "1.10.0"
 apollo-kotlin-execution = "0.1.1-SNAPSHOT-fd7fa806b95c5b9046494989a7dd478c47237e12"
 compatPatrouille = "0.0.0"
 
