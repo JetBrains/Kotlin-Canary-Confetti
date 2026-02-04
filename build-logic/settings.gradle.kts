@@ -17,6 +17,8 @@ pluginManagement {
             }
             mavenCentral()
             maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+            maven("https://packages.jetbrains.team/maven/p/cmp/dev")
+            maven("https://packages.jetbrains.team/maven/p/kt/dev")
             gradlePluginPortal()
             exclusiveContent {
                 forRepository { it.maven("https://storage.googleapis.com/apollo-snapshots/m2") }
