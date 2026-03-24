@@ -44,5 +44,8 @@ compose.desktop {
     application {
         mainClass = "MainKt"
         //jvmArgs.add("-Duser.language=de")
+        nativeDistributions {
+            modules("java.sql")
+        }
     }
 }
