@@ -5,7 +5,6 @@ import java.util.*
 
 plugins {
     id("com.android.application")
-    kotlin("android")
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
     alias(libs.plugins.compose.compiler)
@@ -93,7 +92,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
             setProguardFiles(
                 listOf(
-                    getDefaultProguardFile("proguard-android.txt"),
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-rules.pro"
                 )
             )
@@ -104,7 +103,7 @@ android {
             signingConfig = signingConfigs.getByName("confetti")
             setProguardFiles(
                 listOf(
-                    getDefaultProguardFile("proguard-android.txt"),
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-rules.pro"
                 )
             )
@@ -117,7 +116,7 @@ android {
             signingConfig = signingConfigs.getByName("confetti")
             setProguardFiles(
                 listOf(
-                    getDefaultProguardFile("proguard-android.txt"),
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-benchmark.pro"
                 )
             )

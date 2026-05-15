@@ -29,11 +29,9 @@ import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.coroutines.FlowSettings
 import com.russhwolf.settings.datastore.DataStoreSettings
 import dev.johnoreilly.confetti.analytics.AnalyticsLogger
-import dev.johnoreilly.confetti.analytics.AndroidLoggingAnalyticsLogger
 import dev.johnoreilly.confetti.analytics.FirebaseAnalyticsLogger
 import dev.johnoreilly.confetti.appconfig.ApplicationInfo
 import dev.johnoreilly.confetti.settings.WearSettingsSerializer
-import dev.johnoreilly.confetti.shared.BuildConfig
 import dev.johnoreilly.confetti.utils.AndroidDateService
 import dev.johnoreilly.confetti.utils.DateService
 import dev.johnoreilly.confetti.work.NotificationSender
@@ -95,11 +93,7 @@ actual fun platformModule() = module {
             .build()
     }
     single<AnalyticsLogger> {
-        if (BuildConfig.DEBUG) {
-            AndroidLoggingAnalyticsLogger
-        } else {
-            FirebaseAnalyticsLogger
-        }
+        FirebaseAnalyticsLogger
     }
     single { androidContext().settingsStore }
     single { NotificationManagerCompat.from(androidContext()) }

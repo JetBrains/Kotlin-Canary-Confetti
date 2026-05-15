@@ -4,7 +4,6 @@ import java.util.*
 
 plugins {
     id("com.android.library")
-    kotlin("android")
 }
 
 configureCompilerOptions()
@@ -33,6 +32,7 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.firebase.bom))
     implementation(projects.shared)
 
     implementation(libs.coil.compose)

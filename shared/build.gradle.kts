@@ -4,7 +4,7 @@ import java.util.Properties
 
 plugins {
     kotlin("multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
     id("com.apollographql.apollo")
     id("org.jetbrains.compose")
     alias(libs.plugins.compose.compiler)
@@ -16,11 +16,6 @@ plugins {
 }
 
 configureCompilerOptions()
-
-dependencies {
-    implementation(platform(libs.firebase.bom))
-}
-
 
 kotlin {
     wasmJs {
@@ -41,7 +36,15 @@ kotlin {
         }
     }
 
-    androidTarget()
+    android {
+        namespace = "dev.johnoreilly.confetti.shared"
+        compileSdk = AndroidSdk.compile
+        minSdk = AndroidSdk.min
+        androidResources {
+            enable = true
+        }
+    }
+
     jvm()
 
     listOf(
@@ -137,6 +140,7 @@ kotlin {
             dependsOn(mobileMain)
 
             dependencies {
+                implementation(project.dependencies.platform(libs.firebase.bom))
                 api(projects.proto)
                 api(libs.androidx.lifecycle.viewmodel.ktx)
                 implementation(libs.okhttp)
@@ -161,12 +165,6 @@ kotlin {
                 api(libs.androidx.datastore.preferences)
                 api(libs.multiplatform.settings.datastore)
                 implementation(libs.googleid)
-            }
-        }
-
-        sourceSets.invokeWhenCreated("androidDebug") {
-            dependencies {
-                implementation(libs.apollo.debug.server)
             }
         }
 
@@ -200,27 +198,6 @@ kotlin {
 
 compose.resources {
     publicResClass = true
-}
-
-android {
-    compileSdk = AndroidSdk.compile
-
-    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
-    sourceSets["main"].resources.srcDirs("src/commonMain/resources")
-
-    defaultConfig {
-        minSdk = AndroidSdk.min
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
-
-    compileOptions {
-        isCoreLibraryDesugaringEnabled = true
-    }
-
-    namespace = "dev.johnoreilly.confetti.shared"
 }
 
 apollo {

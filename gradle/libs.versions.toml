@@ -1,26 +1,26 @@
 [versions]
-kotlin = "2.3.20"
+kotlin = "2.3.21"
 
-compose-multiplatform = "1.10.3"
-composeLifecyleRuntime="2.10.0"
-compose-material3 = "1.10.0-alpha05"
+compose-multiplatform = "1.11.0"
+composeLifecyleRuntime="2.11.0-beta01"
+compose-material3 = "1.11.0-alpha07"
 
-compose = "1.10.1" # android
+compose = "1.11.1" # android
 material3 = "1.4.0" # android
-nav-compose = "2.9.6" # android
+nav-compose = "2.9.8" # android
 lifecycle = "2.10.0" # android
 androidx-lifecycle = "2.10.0" # android
 lifecycle-livedata-ktx = "2.10.0" # android
-activity-compose = "1.12.2" # android
+activity-compose = "1.13.0" # android
 
-ksp = "2.2.21-2.0.4"
-kotlinx-coroutines = "1.10.2"
+ksp = "2.3.8"
+kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.7.1-0.6.x-compat"
-kotlinx-serialization = "1.10.0"
+kotlinx-serialization = "1.11.0"
 apollo-kotlin-execution = "0.1.2"
 compatPatrouille = "0.0.0"
 
-agp = "8.11.1"
+agp = "9.1.1"
 androidx-datastore = "1.1.7"
 apollo = "4.4.3"
 apollo-cache = "1.0.0-alpha.4"
@@ -56,8 +56,8 @@ work-runtime-ktx = "2.11.0"
 spring = "3.5.7"
 generativeai = "0.9.0-1.1.0"
 buildkonfig = "0.17.1"
-roborazzi = "1.51.0"
-screenshot = "0.0.1-alpha11"
+roborazzi = "1.60.0"
+screenshot = "0.0.1-alpha14"
 
 
 [libraries]
@@ -138,7 +138,7 @@ firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-bom = "com.google.firebase:firebase-bom:33.16.0"
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-performance = { module = "com.google.firebase:firebase-perf" }
-firebase-mpp-auth = "dev.gitlive:firebase-auth:1.13.0"
+firebase-mpp-auth = "dev.gitlive:firebase-auth:2.4.0"
 google-cloud-bom = "com.google.cloud:libraries-bom:26.63.0"
 google-cloud-storage = { module = "com.google.cloud:google-cloud-storage" }
 google-cloud-datastore = "com.google.cloud:google-cloud-datastore:2.25.1"

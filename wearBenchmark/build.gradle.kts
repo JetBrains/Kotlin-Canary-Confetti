@@ -1,7 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
 plugins {
-    kotlin("android")
     id("com.android.test")
 }
 

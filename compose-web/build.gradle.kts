@@ -22,7 +22,7 @@ kotlin {
         binaries.executable()
 
         tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
-            from(projects.shared.dependencyProject.file("src/commonMain/composeResources"))
+            from(project(projects.shared.path).file("src/commonMain/composeResources"))
         }
     }
 
@@ -35,7 +35,7 @@ kotlin {
         binaries.executable()
 
         tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
-            from(projects.shared.dependencyProject.file("src/commonMain/composeResources"))
+            from(project(projects.shared.path).file("src/commonMain/composeResources"))
         }
     }
 
