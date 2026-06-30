@@ -34,7 +34,7 @@ fun main() {
         )
 
 
-    ComposeViewport {
+    ComposeViewport("composeApplication") {
         MaterialTheme {
             App(appComponent)
         }
