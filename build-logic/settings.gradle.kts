@@ -4,14 +4,22 @@
 rootProject.name = "build-logic"
 
 dependencyResolutionManagement {
+    val kotlinVersion: String? = providers.gradleProperty("kotlin_version").orNull
+
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
+
+            kotlinVersion?.let {
+                version("kotlin", it)
+            }
         }
     }
 }
 
 pluginManagement {
+    val kotlinRepoUrl: String? = providers.gradleProperty("kotlin_repo_url").orNull
+
     listOf(repositories, dependencyResolutionManagement.repositories).forEach {
         it.apply {
             google {
@@ -28,6 +36,8 @@ pluginManagement {
                     includeVersionByRegex("com.apollographql.execution", ".*", ".*SNAPSHOT.*")
                 }
             }
+
+            kotlinRepoUrl?.also { maven(it) }
         }
     }
 }

@@ -3,6 +3,8 @@
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
+    val kotlinRepoUrl: String? = providers.gradleProperty("kotlin_repo_url").orNull
+
     listOf(repositories, dependencyResolutionManagement.repositories).forEach {
         it.apply {
             google {
@@ -19,6 +21,8 @@ pluginManagement {
                     includeVersionByRegex("com.apollographql.execution", ".*", ".*SNAPSHOT.*")
                 }
             }
+
+            kotlinRepoUrl?.also { maven(it) }
         }
     }
 
@@ -27,6 +31,18 @@ pluginManagement {
             when (requested.id.id) {
                 // Appengine plugin doesn't publish the marker
                 "com.google.cloud.tools.appengine" -> useModule("com.google.cloud.tools:appengine-gradle-plugin:${requested.version}")
+            }
+        }
+    }
+}
+
+dependencyResolutionManagement {
+    val kotlinVersion: String? = providers.gradleProperty("kotlin_version").orNull
+
+    versionCatalogs {
+        create("libs") {
+            kotlinVersion?.let {
+                version("kotlin", it)
             }
         }
     }
