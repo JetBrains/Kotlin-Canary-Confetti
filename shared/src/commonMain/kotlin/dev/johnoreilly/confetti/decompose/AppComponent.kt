@@ -35,7 +35,10 @@ class DefaultAppComponent(
     private val onSignOut: () -> Unit,
     private val onSignIn: () -> Unit,
     initialConferenceId: String? = null,
-    private val settingsComponent: SettingsComponent? = null
+    private val settingsComponent: SettingsComponent? = null,
+    // When true, always start on the conference list, ignoring the persisted
+    // conference. Used by UI tests to get a deterministic start screen.
+    private val forceConferenceList: Boolean = false,
 ) : AppComponent, KoinComponent, ComponentContext by componentContext {
 
     private val coroutineScope = coroutineScope()
@@ -74,6 +77,8 @@ class DefaultAppComponent(
         coroutineScope.launch {
             if (initialConferenceId != null) {
                 selectAndNavigateToDeepLinkedConference(initialConferenceId)
+            } else if (forceConferenceList) {
+                showConferences()
             } else {
                 val conference: String = repository.getConference()
                 if (conference == AppSettings.CONFERENCE_NOT_SET) {

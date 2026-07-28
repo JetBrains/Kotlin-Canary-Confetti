@@ -15,8 +15,15 @@ class AppDelegate : NSObject, UIApplicationDelegate, ObservableObject {
     private var applicationLifecycle: ApplicationLifecycle
     @Published var appComponent: DefaultAppComponent
     
+    /// Launch argument set by UI tests (via `app.launchArguments`) to force the
+    /// app to always start on the conference list, ignoring the persisted conference.
+    static let forceConferenceListArgument = "-forceConferenceList"
+
     override init() {
         KoinKt.doInitKoin()
+
+        let forceConferenceList = ProcessInfo.processInfo.arguments
+            .contains(AppDelegate.forceConferenceListArgument)
 
         applicationLifecycle = ApplicationLifecycle()
         appComponent = DefaultAppComponent(
@@ -45,7 +52,8 @@ class AppDelegate : NSObject, UIApplicationDelegate, ObservableObject {
                 }
             },
             initialConferenceId: nil,
-            settingsComponent: nil
+            settingsComponent: nil,
+            forceConferenceList: forceConferenceList
         )
     }
 
@@ -62,7 +70,8 @@ class AppDelegate : NSObject, UIApplicationDelegate, ObservableObject {
             onSignOut: {},
             onSignIn: {},
             initialConferenceId: conferenceId,
-            settingsComponent: nil
+            settingsComponent: nil,
+            forceConferenceList: false
         )
     }
 }
