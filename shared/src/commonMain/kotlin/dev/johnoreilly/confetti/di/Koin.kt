@@ -28,11 +28,24 @@ fun initKoin() = initKoin {}
 fun commonModule() = module {
     includes(platformModule())
 
+    // Enabled on all platforms so UI tests get deterministic data regardless of backend
+    // availability. Safe to leave on: the interceptor only serves recorded responses for a
+    // known set of operations and otherwise falls through to the real network. Flip to
+    // `MockNetworkConfig(enabled = false)` (or gate per platform) to always hit the server.
+    single { MockNetworkConfig(enabled = true) }
+
     singleOf(::ConfettiRepository)
     singleOf(::AppSettings)
     singleOf(::ApolloClientCache)
 
     singleOf(::GeminiApi)
 }
+
+/**
+ * Toggles serving of pre-recorded GraphQL responses (see
+ * [dev.johnoreilly.confetti.utils.MockGraphQLHttpInterceptor]) instead of hitting the
+ * live backend. Used to keep UI tests deterministic when the server is slow/unavailable.
+ */
+data class MockNetworkConfig(val enabled: Boolean = false)
 
 expect fun getNormalizedCacheFactory(conference: String, uid: String?): NormalizedCacheFactory

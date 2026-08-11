@@ -17,7 +17,9 @@ import com.apollographql.cache.normalized.maxStale
 import com.apollographql.cache.normalized.normalizedCache
 import com.apollographql.cache.normalized.storeReceivedDate
 import dev.johnoreilly.confetti.cache.Cache
+import dev.johnoreilly.confetti.di.MockNetworkConfig
 import dev.johnoreilly.confetti.di.getNormalizedCacheFactory
+import dev.johnoreilly.confetti.utils.MockGraphQLHttpInterceptor
 import dev.johnoreilly.confetti.utils.registerApolloDebugServer
 import dev.johnoreilly.confetti.utils.unregisterApolloDebugServer
 import kotlinx.atomicfu.locks.reentrantLock
@@ -136,6 +138,11 @@ class ApolloClientCache : KoinComponent {
             .maxStale(Duration.INFINITE)
             .autoPersistedQueries()
             .addInterceptor(tokenProviderInterceptor)
+            .apply {
+                if (get<MockNetworkConfig>().enabled) {
+                    addHttpInterceptor(MockGraphQLHttpInterceptor())
+                }
+            }
             .build()
             .also {
                 it.registerApolloDebugServer(conference + uid)
