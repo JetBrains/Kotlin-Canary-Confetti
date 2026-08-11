@@ -1,5 +1,17 @@
 # Confetti 🎊
 
+# How to disable mocking
+
+TLDR Mocking is enabled by default. To disable it, change the value of `enabled` in the `MockNetworkConfig` single in `shared/src/commonMain/kotlin/dev/johnoreilly/confetti/di/Koin.kt` to `false`.
+
+Single switch — in shared/src/commonMain/kotlin/dev/johnoreilly/confetti/di/Koin.kt, function commonModule():
+single { MockNetworkConfig(enabled = true) }   // ← change to false
+single { MockNetworkConfig(enabled = false) }  // mock off: the app uses the real network
+When enabled = false, ApolloClientCache doesn't add the interceptor at all — behavior is exactly as before (real server confetti-app.dev). This applies immediately on all platforms (Android/iOS/Desktop/Web).
+If you'd like to toggle it without editing code (e.g. via a build flag or environment variable), I can move the value into expect/actual or a build-config — just say the word.
+
+
+
 ![kotlin-version](https://img.shields.io/badge/kotlin-2.2.20-blue?logo=kotlin)
 
 [<img src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
