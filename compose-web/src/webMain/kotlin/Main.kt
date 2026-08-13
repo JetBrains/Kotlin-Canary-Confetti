@@ -30,7 +30,11 @@ fun main() {
         DefaultAppComponent(
             componentContext = DefaultComponentContext(lifecycle),
             onSignOut = {},
-            onSignIn = {}
+            onSignIn = {},
+            // On the web a fresh visit should always land on the conference list,
+            // rather than restoring whatever conference was persisted in a previous
+            // session's browser localStorage.
+            forceConferenceList = true,
         )
 
 
