@@ -24,7 +24,6 @@ agp = "9.1.1"
 androidx-datastore = "1.1.7"
 apollo = "4.4.3"
 apollo-cache = "1.0.0-alpha.4"
-composeWindowSize = "0.5.0"
 credentials = "1.5.0"
 decompose = "3.4.0-alpha03"
 doistx-normalize = "1.2.0"
@@ -180,7 +179,7 @@ ktor-status-pages = "io.ktor:ktor-server-status-pages:2.3.13"
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 material3-core = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 cmposeMaterial3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
-compose-window-size = { module = "dev.chrisbanes.material3:material3-window-size-class-multiplatform", version.ref = "composeWindowSize" }
+compose-window-size = { module = "org.jetbrains.compose.material3:material3-window-size-class", version.ref = "compose-material3" }
 
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
 multiplatform-settings-serialization = { module = "com.russhwolf:multiplatform-settings-coroutines", version.ref = "multiplatform-settings" }
