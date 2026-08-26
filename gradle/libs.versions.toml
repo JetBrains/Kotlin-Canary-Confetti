@@ -1,16 +1,16 @@
 [versions]
 kotlin = "2.4.10"
 
-compose-multiplatform = "1.11.1"
-composeLifecyleRuntime = "2.11.0-beta01"
-compose-material3 = "1.11.0-alpha07"
+compose-multiplatform = "1.12.0"
+composeLifecyleRuntime = "2.11.0"
+compose-material3 = "1.12.0-alpha03"
 
-compose = "1.11.1" # android
+compose = "1.12.0" # android
 material3 = "1.4.0" # android
 nav-compose = "2.9.8" # android
-lifecycle = "2.10.0" # android
-androidx-lifecycle = "2.10.0" # android
-lifecycle-livedata-ktx = "2.10.0" # android
+lifecycle = "2.11.0" # android
+androidx-lifecycle = "2.11.0" # android
+lifecycle-livedata-ktx = "2.11.0" # android
 activity-compose = "1.13.0" # android
 
 ksp = "2.3.8"
@@ -21,42 +21,42 @@ apollo-kotlin-execution = "0.1.2"
 compatPatrouille = "0.0.0"
 
 agp = "9.1.1"
-androidx-datastore = "1.1.7"
+androidx-datastore = "1.2.1"
 apollo = "4.4.3"
 apollo-cache = "1.0.0-alpha.4"
-credentials = "1.5.0"
-decompose = "3.4.0-alpha03"
-doistx-normalize = "1.2.0"
+credentials = "1.6.0"
+decompose = "3.5.0"
+doistx-normalize = "1.3.3"
 essenty = "2.5.0"
-googleid = "1.1.1"
+googleid = "1.2.0"
 horologist = "0.8.2-alpha"
 io-coil-kt = "2.7.0"
-io-coil3-kt = "3.2.0"
-kermit = "2.0.8"
+io-coil3-kt = "3.5.0"
+kermit = "2.1.0"
 kmmbridge = "0.5.7"
-koin = "4.1.1"
-kotlinx-coroutines-play-services = "1.10.2"
+koin = "4.2.2"
+kotlinx-coroutines-play-services = "1.11.0"
 
-materialkolor = "4.0.4"
+materialkolor = "5.0.0"
 multiplatform-settings = "1.3.0"
-okio = "3.16.2"
-permissions = "0.19.1"
-permissionsCompose = "0.19.1"
-permissionsNotifications = "0.19.1"
-protolayout = "1.3.0"
-robolectric = "4.16"
-room = "2.8.3"
-tiles-tooling-preview = "1.5.0"
-wear = "1.3.0"
-wear-watchface = "1.3.0-alpha07"
-wear-compose = "1.5.5"
-wearPhoneInteractions = "1.1.0"
-work-runtime-ktx = "2.11.0"
-spring = "3.5.7"
+okio = "3.18.1"
+permissions = "0.20.1"
+permissionsCompose = "0.20.1"
+permissionsNotifications = "0.20.1"
+protolayout = "1.4.2"
+robolectric = "4.16.1"
+room = "2.8.4"
+tiles-tooling-preview = "1.6.2"
+wear = "1.4.0"
+wear-watchface = "1.3.0"
+wear-compose = "1.6.2"
+wearPhoneInteractions = "1.1.1"
+work-runtime-ktx = "2.11.2"
+spring = "4.1.1"
 generativeai = "0.9.0-1.1.0"
-buildkonfig = "0.17.1"
-roborazzi = "1.60.0"
-screenshot = "0.0.1-alpha14"
+buildkonfig = "0.22.0"
+roborazzi = "1.73.0"
+screenshot = "0.0.1-alpha16"
 
 
 [libraries]
