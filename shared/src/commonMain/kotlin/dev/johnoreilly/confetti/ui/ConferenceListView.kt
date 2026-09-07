@@ -72,7 +72,7 @@ fun ConferenceListView(component: ConferencesComponent) {
 
             is ConferencesComponent.Success -> {
                 LaunchedEffect(Unit) { println("Listview is loaded") }
-                LazyColumn(Modifier.padding(it)) {
+                LazyColumn(Modifier.padding(it).testTag("conference_list")) {
                     val conferenceListByYear = uiState1.conferenceListByYear
                     conferenceListByYear.keys.sortedDescending().forEach { year ->
                         val conferenceList = conferenceListByYear[year]
