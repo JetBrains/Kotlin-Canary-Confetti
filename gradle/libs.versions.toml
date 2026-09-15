@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.10"
+kotlin = "2.4.20"
 
 compose-multiplatform = "1.12.0"
 composeLifecyleRuntime = "2.11.0"
@@ -13,7 +13,7 @@ androidx-lifecycle = "2.11.0" # android
 lifecycle-livedata-ktx = "2.11.0" # android
 activity-compose = "1.13.0" # android
 
-ksp = "2.3.8"
+ksp = "2.3.12"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.7.1-0.6.x-compat"
 kotlinx-serialization = "1.11.0"

@@ -130,14 +130,6 @@ android {
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 }
 
-kotlin {
-    sourceSets.all {
-        languageSettings {
-            optIn("kotlin.RequiresOptIn")
-        }
-    }
-}
-
 dependencies {
     implementation(platform(libs.firebase.bom))
 }

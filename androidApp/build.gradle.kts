@@ -51,7 +51,7 @@ android {
         versionCode = versionCode()
         versionName = versionName()
 
-        resourceConfigurations += listOf("en", "fr")
+        androidResources.localeFilters += listOf("en", "fr")
     }
 
     signingConfigs {
@@ -142,16 +142,6 @@ android {
     namespace = "dev.johnoreilly.confetti"
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
-}
-
-
-kotlin {
-    sourceSets.all {
-        languageSettings {
-            optIn("androidx.compose.material.ExperimentalMaterialApi")
-            optIn("kotlin.RequiresOptIn")
-        }
-    }
 }
 
 dependencies {
