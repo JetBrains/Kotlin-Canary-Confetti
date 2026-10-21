@@ -12,7 +12,7 @@ import dev.johnoreilly.confetti.AppSettings
 import dev.johnoreilly.confetti.decompose.DarkThemeConfig
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalStdlibApi::class, ExperimentalSettingsApi::class)
+@OptIn(ExperimentalSettingsApi::class)
 @Composable
 fun ConferenceMaterialTheme(
     seedColorString: String?,
@@ -23,37 +23,43 @@ fun ConferenceMaterialTheme(
         .collectAsState(false)
 
     if (!useDynamicColor) {
-        val darkThemeConfigString by appSettings.settings.getStringFlow(
-            "darkThemeConfigKey",
-            DarkThemeConfig.FOLLOW_SYSTEM.toString()
-        )
-            .collectAsState(DarkThemeConfig.FOLLOW_SYSTEM.toString())
-        val darkThemeConfig = DarkThemeConfig.valueOf(darkThemeConfigString)
-        val shouldUseDarkTheme = shouldUseDarkTheme(darkThemeConfig)
-
-
-        var seedColor = Color(0xFF008000) // default if none set
-        seedColorString?.let {
-            try {
-                seedColor = Color(seedColorString.hexToLong(HexFormat { number.prefix = "0x" }))
-            } catch (e: Exception) {
-                println(e)
-            }
-        }
-        val colorScheme = rememberDynamicColorScheme(
-            primary = seedColor,
-            isDark = shouldUseDarkTheme,
-            isAmoled = false
-        )
-
-        MaterialTheme(colorScheme = colorScheme) {
-            content()
-        }
+        ConferenceMaterialThemeContent(appSettings, seedColorString, content)
     } else {
         content()
     }
+}
 
+@OptIn(ExperimentalStdlibApi::class, ExperimentalSettingsApi::class)
+@Composable
+private fun ConferenceMaterialThemeContent(
+    appSettings: AppSettings,
+    seedColorString: String?,
+    content: @Composable () -> Unit
+) {
+    val darkThemeConfigString by appSettings.settings.getStringFlow(
+        "darkThemeConfigKey",
+        DarkThemeConfig.FOLLOW_SYSTEM.toString()
+    ).collectAsState(DarkThemeConfig.FOLLOW_SYSTEM.toString())
+    val darkThemeConfig = DarkThemeConfig.valueOf(darkThemeConfigString)
+    val shouldUseDarkTheme = shouldUseDarkTheme(darkThemeConfig)
 
+    var seedColor = Color(0xFF008000) // default if none set
+    seedColorString?.let {
+        try {
+            seedColor = Color(seedColorString.hexToLong(HexFormat { number.prefix = "0x" }))
+        } catch (e: Exception) {
+            println(e)
+        }
+    }
+    val colorScheme = rememberDynamicColorScheme(
+        primary = seedColor,
+        isDark = shouldUseDarkTheme,
+        isAmoled = false
+    )
+
+    MaterialTheme(colorScheme = colorScheme) {
+        content()
+    }
 }
 
 @Composable

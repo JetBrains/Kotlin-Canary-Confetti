@@ -47,5 +47,8 @@ compose.desktop {
         nativeDistributions {
             modules("java.sql")
         }
+        buildTypes.release.proguard {
+            configurationFiles.from("proguard-rules.pro")
+        }
     }
 }
