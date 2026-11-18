@@ -38,7 +38,7 @@ fun main() {
         )
 
 
-    ComposeViewport("composeApplication") {
+    ComposeViewport("composeApplication", configure = { setupWebA11y() }) {
         MaterialTheme {
             App(appComponent)
         }
