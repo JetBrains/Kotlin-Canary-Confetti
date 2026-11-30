@@ -42,7 +42,9 @@ fun versionName(): String {
 }
 
 android {
-    compileSdk = AndroidSdk.compile
+    compileSdk {
+        version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
+    }
     defaultConfig {
         applicationId = "dev.johnoreilly.confetti"
         minSdk = AndroidSdk.min

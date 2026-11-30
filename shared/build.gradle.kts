@@ -38,7 +38,9 @@ kotlin {
 
     android {
         namespace = "dev.johnoreilly.confetti.shared"
-        compileSdk = AndroidSdk.compile
+        compileSdk {
+            version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
+        }
         minSdk = AndroidSdk.min
         androidResources {
             enable = true

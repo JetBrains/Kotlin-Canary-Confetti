@@ -20,7 +20,7 @@ kotlinx-serialization = "1.11.0"
 apollo-kotlin-execution = "0.1.2"
 compatPatrouille = "0.0.0"
 
-agp = "9.1.1"
+agp = "9.4.0"
 androidx-datastore = "1.2.1"
 apollo = "4.4.3"
 apollo-cache = "1.0.0-alpha.4"

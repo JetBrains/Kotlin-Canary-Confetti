@@ -9,7 +9,9 @@ plugins {
 configureCompilerOptions()
 
 android {
-    compileSdk = AndroidSdk.compile
+    compileSdk {
+        version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
+    }
     defaultConfig {
         minSdk = AndroidSdk.min
     }

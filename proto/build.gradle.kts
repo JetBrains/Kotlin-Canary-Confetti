@@ -15,7 +15,9 @@ kotlin {
 
     android {
         namespace = "dev.johnoreilly.confetti.proto"
-        compileSdk = AndroidSdk.compile
+        compileSdk {
+            version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
+        }
         minSdk = AndroidSdk.min
     }
 
