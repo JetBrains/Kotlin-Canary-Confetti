@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.utils
 
 import kotlinx.coroutines.currentCoroutineContext

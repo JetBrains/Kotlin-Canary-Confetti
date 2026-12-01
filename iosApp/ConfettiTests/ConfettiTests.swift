@@ -24,6 +24,7 @@ final class ConfettiTests: XCTestCase {
     func testGetConferences() async throws {
         let viewModel = DefaultConferencesComponent(
             componentContext: context,
+            onBack: nil,
             onConferenceSelected: { _ in }
         )
         
@@ -38,7 +39,9 @@ final class ConfettiTests: XCTestCase {
             conference: "test",
             user: nil,
             onSessionSelected: { _ in },
-            onSignIn: {}
+            onSignIn: {},
+            persistTrackSelection: false,
+            onSpeakerSelected: { _ in }
         )
         
         let uiState = await awaitForState(viewModel.uiState) { $0 as? SessionsUiStateSuccess }

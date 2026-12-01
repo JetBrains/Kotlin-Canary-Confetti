@@ -1,0 +1,111 @@
+// Confetti's server-driven UI (Livery: Remote Compose templates per conference). The app depends
+// on this module only in the sduiDebug build type (androidApp: sduiDebugImplementation), so every
+// other variant ships without Livery; the module itself builds, tests and previews in its own
+// debug and release like any library. See livery/README.md.
+plugins {
+    id("com.android.library")
+    alias(libs.plugins.compose.compiler)
+    // Livery's catalog builder, for its BuildLiveryCatalog task type only: the plugin itself bundles
+    // one catalog, and Confetti bundles one per series (below).
+    alias(libs.plugins.livery.catalog) apply false
+}
+
+configureCompilerOptions()
+
+android {
+    compileSdk = AndroidSdk.compile
+    defaultConfig {
+        minSdk = AndroidSdk.min
+        // -Pconfetti.livery.arm=native|livery pins the sdui arm (QA, screenshots).
+        buildConfigField("String", "FORCED_ARM", "\"${findProperty("confetti.livery.arm") ?: ""}\"")
+        // Each series is served from <url>/<series>/manifest.json: the livery-templates branch the
+        // Livery templates workflow publishes. Until it has published (404), the app draws the
+        // bundled catalogs. -Pconfetti.livery.templates=<url> points at another (a fork's
+        // raw.githubusercontent.com/<owner>/Confetti/livery-templates/catalogs, a PR's channel).
+        val templates = (findProperty("confetti.livery.templates") as String?)
+            ?: "https://raw.githubusercontent.com/joreilly/Confetti/livery-templates/catalogs"
+        buildConfigField("String", "TEMPLATES_URL", "\"$templates\"")
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    namespace = "dev.johnoreilly.confetti.livery"
+}
+
+dependencies {
+    implementation(enforcedPlatform(libs.compose.bom))
+    implementation(projects.shared)
+    implementation(projects.livery.contracts)
+    // Livery and the Remote Compose players come from their BOMs, the same ones :livery:catalog
+    // captures the templates with, so the app plays a document with the player it was made for.
+    implementation(platform(libs.livery.bom))
+    implementation(platform(libs.rc.players.bom))
+    implementation(libs.livery.client)
+    implementation(libs.livery.compose) {
+        // rc-player-compose declares Ktor's CIO engine but never uses it; beside OkHttp it would
+        // make HttpClient()'s default engine arbitrary for the app's own clients too.
+        exclude(group = "io.ktor", module = "ktor-client-cio")
+    }
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.material3.core)
+    implementation(libs.livery.compose.material3)
+    implementation(libs.kotlinx.datetime)
+    // Livery's catalog and image fetches on the app's own OkHttpClient (ConfettiLivery.kt).
+    implementation(libs.okhttp)
+    implementation(platform(libs.ktor.bom))
+    implementation(libs.ktor.client.okhttp)
+    // The sdui experiment's arm per conference (Firebase A/B Testing over Remote Config).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.config)
+
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+
+    coreLibraryDesugaring(libs.desugar)
+}
+
+// Each series catalog (confetti, the base, and any conference's), generated from the Kotlin designs
+// at build time by :livery:catalog:assembleLiveryCatalogs (the phone designs and their Wear
+// variants) and built and checked like
+// `livery build --inspect` into this module's assets at livery/<series>/, where
+// AndroidBundled.fromAssets(context, "livery/<series>") reads it back. The bundled copy has serial 0,
+// so a catalog the app downloads (the livery-templates branch) always replaces it.
+val liveryCatalogs = rootProject.layout.projectDirectory.dir("livery/catalog/catalogs").asFile
+    .listFiles { f -> f.isDirectory }.orEmpty().map { it.name }.sorted()
+val generatedLiveryCatalogs = rootProject.layout.projectDirectory.dir("livery/catalog/build/livery/catalogs")
+val liveryCatalogTasks = liveryCatalogs.map { series ->
+    tasks.register<ee.schimke.livery.gradle.BuildLiveryCatalog>("buildLiveryCatalog${series.replaceFirstChar { it.uppercase() }}") {
+        group = "build"
+        description = "Builds the $series Livery catalog into generated assets"
+        dependsOn(":livery:catalog:assembleLiveryCatalogs")
+        source.set(generatedLiveryCatalogs.dir(series))
+        assetsPath.set("livery/$series")
+        inspect.set(true)
+        defaultAnimations.set(false)
+        outputDir.set(layout.buildDirectory.dir("generated/livery/$series"))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        liveryCatalogTasks.forEach { variant.sources.assets?.addGeneratedSourceDirectory(it, ee.schimke.livery.gradle.BuildLiveryCatalog::outputDir) }
+    }
+}

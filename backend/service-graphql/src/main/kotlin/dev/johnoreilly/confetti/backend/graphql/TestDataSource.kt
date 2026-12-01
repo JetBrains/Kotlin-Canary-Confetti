@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.backend.graphql
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -74,7 +77,8 @@ class TestDataSource : DataSource {
                     complexity = null,
                     feedbackId = null,
                     type = "talk",
-                    links = emptyList()
+                    links = emptyList(),
+                    recordingUrl = null
                 )
             },
             pageInfo = PageInfo(

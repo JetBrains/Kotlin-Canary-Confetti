@@ -17,7 +17,8 @@ data class DSession(
   val tags: List<String>,
   val rooms: List<String>,
   val speakers: List<String>,
-  val links: List<DLink>
+  val links: List<DLink>,
+  val recordingUrl: String? = null,
 )
 
 class DRoom(
@@ -71,7 +72,13 @@ data class DConfig(
   val name: String,
   val timeZone: String,
   val days: List<LocalDate> = emptyList(),
-  val themeColor: String? = null
+  val themeColor: String? = null,
+  val tracks: List<DTrack> = emptyList()
+)
+
+data class DTrack(
+  val name: String,
+  val color: String? = null,
 )
 
 /**

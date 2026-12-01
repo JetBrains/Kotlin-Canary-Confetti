@@ -10,7 +10,8 @@ import com.apollographql.cache.normalized.apolloStore
 import com.apollographql.cache.normalized.optimisticUpdates
 import com.apollographql.cache.normalized.watch
 import com.benasher44.uuid.uuid4
-import dev.johnoreilly.confetti.type.buildBookmarks
+import dev.johnoreilly.confetti.builder.Data
+import dev.johnoreilly.confetti.builder.buildBookmarks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -135,12 +136,35 @@ class ConfettiRepository : KoinComponent {
         }
     }
 
+    /**
+     * Empty bookmarks data for unauthenticated users.
+     * Prevents network queries when no user account is active.
+     */
+    private fun emptyBookmarksResponse(): ApolloResponse<GetBookmarksQuery.Data> {
+        return ApolloResponse.Builder(
+            GetBookmarksQuery(),
+            uuid4(),
+        ).data(
+            GetBookmarksQuery.Data(
+                GetBookmarksQuery.Bookmarks(
+                    __typename = "Bookmarks",
+                    sessionIds = emptyList(),
+                    id = "none"
+                )
+            )
+        ).build()
+    }
+
     fun bookmarks(
         conference: String,
         uid: String?,
         tokenProvider: TokenProvider?,
         fetchPolicy: FetchPolicy
     ): Flow<ApolloResponse<GetBookmarksQuery.Data>> {
+        // Return empty bookmarks for unauthenticated users to avoid network roundtrip
+        if (uid == null) {
+            return flow { emit(emptyBookmarksResponse()) }
+        }
         return apolloClientCache.getClient(conference, uid).query(GetBookmarksQuery())
             .tokenProvider(tokenProvider)
             .fetchPolicy(fetchPolicy)
@@ -168,6 +192,11 @@ class ConfettiRepository : KoinComponent {
         tokenProvider: TokenProvider?,
         initialData: GetBookmarksQuery.Data?,
     ): Flow<ApolloResponse<GetBookmarksQuery.Data>> = flow {
+        // Return empty bookmarks for unauthenticated users to avoid network roundtrip
+        if (uid == null) {
+            emit(emptyBookmarksResponse())
+            return@flow
+        }
         val values = apolloClientCache.getClient(conference, uid).query(GetBookmarksQuery())
             .tokenProvider(tokenProvider)
             .watch(initialData)
@@ -289,7 +318,21 @@ class ConfettiRepository : KoinComponent {
             .fetchPolicy(fetchPolicy)
     }
 
-    fun speakerQuery(conference: String, id: String): ApolloCall<GetSpeakerQuery.Data> {
-        return apolloClientCache.getClient(conference).query(GetSpeakerQuery(id))
+    fun speakerQuery(
+        conference: String,
+        id: String,
+        fetchPolicy: FetchPolicy = FetchPolicy.CacheFirst,
+    ): ApolloCall<GetSpeakerQuery.Data> {
+        return apolloClientCache.getClient(conference)
+            .query(GetSpeakerQuery(id))
+            .fetchPolicy(fetchPolicy)
+    }
+
+    suspend fun speaker(
+        conference: String,
+        id: String,
+        fetchPolicy: FetchPolicy = FetchPolicy.CacheFirst,
+    ): ApolloResponse<GetSpeakerQuery.Data> {
+        return speakerQuery(conference, id, fetchPolicy).execute()
     }
 }

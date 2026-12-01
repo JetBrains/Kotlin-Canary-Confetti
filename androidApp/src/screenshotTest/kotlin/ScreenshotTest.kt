@@ -1,4 +1,5 @@
 import androidx.compose.material3.MaterialTheme
+import dev.johnoreilly.confetti.preview.ComponentsPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import dev.johnoreilly.confetti.preview.sessionDetails
@@ -10,12 +11,13 @@ class ScreenshotTest {
     @Composable
     fun SessionDetailsPreview() {
         MaterialTheme {
-            SessionDetailViewShared(
-                conference = "kotlinconf2023",
-                session = sessionDetails,
-                onSpeakerClick = {},
-                onSocialLinkClicked = {}
-            )
+            ComponentsPreview {
+                SessionDetailViewShared(
+                    conference = "kotlinconf2023",
+                    session = sessionDetails,
+                    onSpeakerClick = {},
+                )
+            }
         }
     }
 }

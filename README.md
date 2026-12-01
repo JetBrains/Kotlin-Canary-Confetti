@@ -12,7 +12,7 @@ If you'd like to toggle it without editing code (e.g. via a build flag or enviro
 
 
 
-![kotlin-version](https://img.shields.io/badge/kotlin-2.2.20-blue?logo=kotlin)
+![kotlin-version](https://img.shields.io/badge/kotlin-2.4.10-blue?logo=kotlin)
 
 [<img src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
 alt="Get it on Google Play Store"
@@ -43,11 +43,22 @@ Includes:
 * [Swift/Kotlin ViewModel alignment in a Kotlin Multiplatform project](https://johnoreilly.dev/posts/swift-kotlin-viewmodel-kmm-comparison/)
 * [Using KMM-ViewModel library to share VM between iOS and Android](https://johnoreilly.dev/posts/kmm-viewmodel/)
 * [Consuming Compose for iOS in a SwiftUI application](https://johnoreilly.dev/posts/swiftui-compose-ios/)
+* [Adding embeddings/RAG support to the Koog-based AI agent in Confetti](https://johnoreilly.dev/posts/confetti-koog-rag/)
+* [On-device embeddings with EmbeddingGemma 2 in the Koog-based Confetti AI agent](https://johnoreilly.dev/posts/confetti-embeddinggemma2/)
+
 
 ### Building
 
-Use Android Studio/IntelliJ to build/run Android client.
-Requires Xcode 14 or later for iOS client.
+Use Android Studio/IntelliJ to build/run the Android client (requires a recent
+Android Studio release supporting AGP 9.1).
+Requires Xcode 26 or later for the iOS client (Apple silicon only — the Intel
+simulator target was removed).
+JDK 17+ is required.
+
+### UI tests
+
+There's a [Maestro](https://maestro.mobile.dev/) UI test flow shared by the Android and iOS clients, run by CI on
+an emulator and a simulator (e.g. `maestro test -e APP_ID=dev.johnoreilly.confetti maestro/Confetti.flow`).
 
 ### Screenshots
 

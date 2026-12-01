@@ -3,13 +3,13 @@ import com.google.cloud.tools.jib.api.DockerDaemonImage
 import com.google.cloud.tools.jib.api.Jib
 import com.google.cloud.tools.jib.api.RegistryImage
 import com.google.cloud.tools.jib.api.buildplan.AbsoluteUnixPath
-import gratatouille.GInputFile
-import gratatouille.GInputFiles
-import gratatouille.GTaskAction
+import gratatouille.tasks.GInputFile
+import gratatouille.tasks.GInputFiles
+import gratatouille.tasks.GTask
 import kotlin.io.path.name
 
 
-@GTaskAction
+@GTask
 fun buildImage(
     jarFile: GInputFile,
     gcpServiceAccountJson: String?,
@@ -28,7 +28,7 @@ fun buildImage(
         Containerizer.to(DockerDaemonImage.named(imageRef))
     }
 
-    Jib.from("openjdk:17-alpine")
+    Jib.from("azul/zulu-openjdk:25")
         .addLayer(listOf(path), AbsoluteUnixPath.get("/"))
         .addLayer(runtimeClasspath.map { it.file.toPath() }, AbsoluteUnixPath.get("/classpath"))
         .setEntrypoint(

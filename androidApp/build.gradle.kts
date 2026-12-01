@@ -5,11 +5,17 @@ import java.util.*
 
 plugins {
     id("com.android.application")
+    id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
     id("io.github.takahirom.roborazzi")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.screenshot)
+    // Design-catalog sticker sheet: discovers the @Preview functions in ComponentCatalog.kt /
+    // AndroidScreenPreviews.kt and renders them for the published mobile catalog (see
+    // catalog.mobile.spec.json + the design-artifacts workflow). Mirrors :wearApp.
+    alias(libs.plugins.composeai.preview)
+    id("androidx.baselineprofile")
 }
 
 configureCompilerOptions()
@@ -52,8 +58,10 @@ android {
 
         versionCode = versionCode()
         versionName = versionName()
+    }
 
-        androidResources.localeFilters += listOf("en", "fr")
+    androidResources {
+        localeFilters += listOf("en", "fr")
     }
 
     signingConfigs {
@@ -77,6 +85,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // One JVM per test class: SessionNotificationTest (SDK 30) and the native-graphics
+            // screenshot tests (SDK 35) both make Robolectric load its native runtime, and in a shared
+            // JVM the second load fails with FileSystemAlreadyExistsException (maybeCopyFonts) — the
+            // "flaky" SpeakerDetailsScTest, which failed whenever Gradle ran it after the other.
+            all { it.forkEvery = 1 }
         }
     }
 
@@ -114,20 +127,16 @@ android {
 
             matchingFallbacks += listOf("release")
         }
-//        create("benchmark") {
-//            isShrinkResources = true
-//            isMinifyEnabled = true
-//            signingConfig = signingConfigs.getByName("confetti")
-//            setProguardFiles(
-//                listOf(
-//                    getDefaultProguardFile("proguard-android-optimize.txt"),
-//                    "proguard-benchmark.pro"
-//                )
-//            )
-//            matchingFallbacks.addAll(listOf("release"))
-//        }
         getByName("debug") {
             signingConfig = signingConfigs.getByName("confetti")
+        }
+        // Server-driven UI: debug plus the :livery module (Livery templates per conference, with
+        // Confetti's own composables as the fallback). The only variant that includes Livery. Same
+        // applicationId as debug: google-services.json has no client for a suffixed one.
+        create("sduiDebug") {
+            initWith(getByName("debug"))
+            versionNameSuffix = "-sdui"
+            matchingFallbacks += listOf("debug")
         }
     }
 
@@ -146,7 +155,32 @@ android {
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 }
 
+ksp {
+    arg("appfunctions:aggregateAppFunctions", "true")
+}
+
+
+kotlin {
+    compilerOptions {
+        optIn.add("androidx.compose.material.ExperimentalMaterialApi")
+    }
+}
+
+// No Firebase measurement in unit tests: under Robolectric its background service fails
+// bytecode verification and can crash the test JVM.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "com.google.android.gms", module = "play-services-measurement")
+    exclude(group = "com.google.android.gms", module = "play-services-measurement-impl")
+    exclude(group = "com.google.android.gms", module = "play-services-measurement-sdk")
+}
+
 dependencies {
+    baselineProfile(project(":androidBenchmark"))
+    implementation(enforcedPlatform(libs.compose.bom))
+    implementation(platform(libs.coil.bom))
+    implementation(platform(libs.coil3.bom))
+    implementation(platform(libs.koin.bom))
+
     implementation(projects.common.car)
     implementation(projects.shared)
 
@@ -155,6 +189,11 @@ dependencies {
     implementation(libs.compose.material)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.coil.compose)
+    // coil3 (used by the shared CMP components) — needed for the design-catalog preview image handler.
+    implementation(libs.coil3.compose)
+    // @ThemeCatalog, for the alternative-theme providers in ConfettiThemeCatalogs.kt — BINARY
+    // retention, scanned off the compiled classes by the preview plugin. Mirrors :wearApp.
+    implementation(libs.composeai.preview.annotations)
 
     implementation(libs.decompose.decompose)
     implementation(libs.decompose.extensions.compose)
@@ -169,6 +208,8 @@ dependencies {
     implementation(libs.koin.android)
     implementation(libs.koin.compose)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
 
     implementation(libs.horologist.datalayer)
     implementation(libs.horologist.datalayer.phone)
@@ -197,7 +238,34 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.rule)
     testImplementation(libs.coil.test)
+    // SpeakerPhotoLoadingTest: Coil's ktor3 fetcher uses HttpClient(), whose engine must be OkHttp
+    // in every variant (sduiDebug's :livery pulls rc-player-compose, which must not add CIO).
+    testImplementation(platform(libs.ktor.bom))
+    testImplementation(libs.ktor.client.okhttp)
     debugImplementation(libs.compose.ui.manifest)
+    "sduiDebugImplementation"(libs.compose.ui.manifest)
+    // Livery, only in the sduiDebug build type: no other variant ships it.
+    "sduiDebugImplementation"(project(":livery:android"))
 
     screenshotTestImplementation(libs.androidx.compose.ui.tooling)
+}
+
+baselineProfile {
+    // Write the generated profile to src/main/generated/baselineProfiles so every build type uses it
+    mergeIntoMain = true
+}
+
+// The plugin's profiling builds copy release's signing config, whose keystore isn't checked in.
+// They're only installed on the generator's emulator, so sign them with the committed key.
+androidComponents {
+    // AGP creates unit tests only for the test build type (debug); sduiDebug's run too.
+    beforeVariants(selector().withBuildType("sduiDebug")) { variant ->
+        variant.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+    onVariants(selector().withBuildType("nonMinifiedRelease")) {
+        it.signingConfig.setConfig(android.signingConfigs.getByName("confetti"))
+    }
+    onVariants(selector().withBuildType("benchmarkRelease")) {
+        it.signingConfig.setConfig(android.signingConfigs.getByName("confetti"))
+    }
 }

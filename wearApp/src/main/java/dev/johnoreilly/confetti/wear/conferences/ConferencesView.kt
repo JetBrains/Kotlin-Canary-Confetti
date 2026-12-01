@@ -1,31 +1,50 @@
 package dev.johnoreilly.confetti.wear.conferences
 
 import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.FilledIconButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeaderDefaults
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
+import androidx.wear.compose.ui.tooling.preview.WearPreviewLargeRound
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
-import com.google.android.horologist.compose.layout.ColumnItemType
-import com.google.android.horologist.compose.layout.rememberResponsiveColumnPadding
+import ee.schimke.composeai.preview.ScrollMode
+import ee.schimke.composeai.preview.ScrollingPreview
 import dev.johnoreilly.confetti.BuildConfig
 import dev.johnoreilly.confetti.GetConferencesQuery
 import dev.johnoreilly.confetti.decompose.ConferencesComponent
 import dev.johnoreilly.confetti.wear.components.PlaceholderButton
 import dev.johnoreilly.confetti.wear.components.ScreenHeader
+import dev.johnoreilly.confetti.wear.preview.ConfettiPreviewScaffold
 import dev.johnoreilly.confetti.wear.preview.TestFixtures
 import dev.johnoreilly.confetti.wear.ui.ConfettiTheme
+import dev.johnoreilly.confetti.wear.ui.seedColor
 import dev.johnoreilly.confetti.wear.ui.toColor
 
 @Composable
@@ -44,7 +63,8 @@ fun ConferencesRoute(
         uiState = uiState,
         navigateToConference = { conference ->
             component.onConferenceClicked(conference)
-        }
+        },
+        onRetry = component::refresh,
     )
 }
 
@@ -54,12 +74,18 @@ fun ConferencesView(
     navigateToConference: (GetConferencesQuery.Conference) -> Unit,
     modifier: Modifier = Modifier,
     columnState: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
+    onRetry: () -> Unit = {},
 ) {
-    val columnPadding = rememberResponsiveColumnPadding(
-        first = ColumnItemType.ListHeader,
-        last = ColumnItemType.Button
-    )
-    ScreenScaffold(modifier = modifier, scrollState = columnState, contentPadding = columnPadding) { contentPadding ->
+    val transformationSpec = rememberTransformationSpec()
+    ScreenScaffold(
+        modifier = modifier,
+        scrollState = columnState,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(columnState)
+            }
+        },
+    ) { contentPadding ->
         TransformingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = columnState,
@@ -67,7 +93,14 @@ fun ConferencesView(
         ) {
             item {
                 ScreenHeader(
-                    text = "Conferences"
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(
+                            ListHeaderDefaults.minimumTopListContentPadding
+                        ),
+                    text = "Conferences",
+                    transformation = SurfaceTransformation(transformationSpec),
                 )
             }
 
@@ -76,7 +109,12 @@ fun ConferencesView(
                     items(5) {
                         PlaceholderButton(
                             modifier = Modifier
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(
+                                    ButtonDefaults.minimumVerticalListContentPadding
+                                ),
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
                 }
@@ -86,15 +124,44 @@ fun ConferencesView(
                     items(uiState.relevantConferences) { conference ->
                         ConferencesChip(
                             modifier = Modifier
-                                .fillMaxWidth(),
-                            conference,
-                            navigateToConference,
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(
+                                    ButtonDefaults.minimumVerticalListContentPadding
+                                ),
+                            conference = conference,
+                            navigateToConference = navigateToConference,
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
                 }
 
-                else -> {
-                    // TODO
+                is ConferencesComponent.Error -> {
+                    item {
+                        Text(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            text = "Couldn't load conferences. Check your connection and try again.",
+                            color = MaterialTheme.colorScheme.errorDim,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            FilledIconButton(onClick = onRetry) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Retry",
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -105,13 +172,18 @@ fun ConferencesView(
 private fun ConferencesChip(
     modifier: Modifier = Modifier,
     conference: GetConferencesQuery.Conference,
-    navigateToConference: (GetConferencesQuery.Conference) -> Unit
+    navigateToConference: (GetConferencesQuery.Conference) -> Unit,
+    transformation: SurfaceTransformation? = null,
 ) {
-    val seedColor = conference.themeColor?.toColor()
-
-    ConfettiTheme(seedColor = seedColor) {
+    // Curated conference themes (KotlinConf, AndroidMakers, Droidcon,
+    // DevFest) win over the backend-supplied themeColor so each chip on
+    // the conference list carries its own brand seed — not a generic
+    // fallback the backend happens to have stored. See
+    // `Conference.seedColor()` for the resolution order.
+    ConfettiTheme(seedColor = conference.seedColor()) {
         Button(
             modifier = modifier.fillMaxWidth(),
+            transformation = transformation,
             onClick = {
                 navigateToConference(conference)
             },
@@ -124,10 +196,63 @@ private fun ConferencesChip(
 @WearPreviewFontScales
 @Composable
 fun ConferencesViewPreview() {
-    ConferencesView(
-        uiState = ConferencesComponent.Success(
-            TestFixtures.conferences.groupBy { it.days[0].year }
-        ),
-        navigateToConference = {},
-    )
+    ConfettiPreviewScaffold {
+        ConferencesView(
+            uiState = ConferencesComponent.Success(
+                TestFixtures.conferences.groupBy { it.days[0].year }
+            ),
+            navigateToConference = {},
+        )
+    }
 }
+
+@WearPreviewDevices
+@WearPreviewFontScales
+@Composable
+fun ConferencesViewErrorPreview() {
+    ConfettiPreviewScaffold {
+        ConferencesView(
+            uiState = ConferencesComponent.Error,
+            navigateToConference = {},
+        )
+    }
+}
+
+@WearPreviewLargeRound
+@ScrollingPreview(modes = [ScrollMode.LONG])
+@Composable
+fun ConferencesViewLongPreview() {
+    ConfettiPreviewScaffold {
+        ConferencesView(
+            uiState = ConferencesComponent.Success(
+                TestFixtures.conferences.groupBy { it.days[0].year }
+            ),
+            navigateToConference = {},
+        )
+    }
+}
+
+/**
+ * List view of the four curated-theme conferences. Each chip wraps itself
+ * in a [ConfettiTheme] seeded by `conferenceThemeFor(id)` so the colors
+ * should land as KotlinConf purple, AndroidMakers ochre, Droidcon green,
+ * and DevFest blue — not a repeated backend-default red.
+ */
+@WearPreviewLargeRound
+@ScrollingPreview(modes = [ScrollMode.LONG])
+@Composable
+fun ConferencesViewCuratedPreview() {
+    val curated = listOf(
+        dev.johnoreilly.confetti.wear.preview.ConferenceFixtures.kotlinConf,
+        dev.johnoreilly.confetti.wear.preview.ConferenceFixtures.androidMakers,
+        dev.johnoreilly.confetti.wear.preview.ConferenceFixtures.droidcon,
+        dev.johnoreilly.confetti.wear.preview.ConferenceFixtures.devFest,
+    )
+    ConfettiPreviewScaffold {
+        ConferencesView(
+            uiState = ConferencesComponent.Success(curated.groupBy { it.days[0].year }),
+            navigateToConference = {},
+        )
+    }
+}
+

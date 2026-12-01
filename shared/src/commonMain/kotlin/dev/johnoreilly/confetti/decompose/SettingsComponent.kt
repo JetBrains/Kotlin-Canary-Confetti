@@ -21,7 +21,8 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 data class DeveloperSettings(
-    val token: String?
+    val token: String?,
+    val forceEnableAssistant: Boolean
 )
 
 /**
@@ -29,6 +30,7 @@ data class DeveloperSettings(
  */
 data class UserEditableSettings(
     val darkThemeConfig: DarkThemeConfig,
+    val colorStyle: ColorStyle,
     val useExperimentalFeatures: Boolean,
     val notificationsEnabled: Boolean,
 )
@@ -41,6 +43,25 @@ enum class DarkThemeConfig {
     FOLLOW_SYSTEM, LIGHT, DARK
 }
 
+/** How strongly a conference's colours are applied to its theme. */
+enum class ColorStyle {
+    /** Muted, close to Material's default system colours. */
+    SUBTLE,
+
+    /** More of the conference colour in accents such as chips, tabs and buttons. */
+    VIBRANT,
+
+    /** The conference colour used as-is in containers. */
+    EXACT;
+
+    companion object {
+        val Default = VIBRANT
+
+        fun fromString(value: String?): ColorStyle =
+            entries.firstOrNull { it.name == value } ?: Default
+    }
+}
+
 interface SettingsComponent {
 
     val developerSettings: StateFlow<DeveloperSettings?>
@@ -48,8 +69,11 @@ interface SettingsComponent {
     val applicationInfo: ApplicationInfo
 
     fun updateDarkThemeConfig(darkThemeConfig: DarkThemeConfig)
+    fun updateColorStyle(colorStyle: ColorStyle)
     fun updateUseExperimentalFeatures(value: Boolean)
     fun updateNotificationsEnabled(value: Boolean)
+    fun updateForceEnableAssistant(value: Boolean)
+    fun updateDeveloperMode(enabled: Boolean)
     fun enableDeveloperMode()
     fun sendNotifications()
     val supportsNotifications: Boolean
@@ -67,12 +91,15 @@ class DefaultSettingsComponent(
     private val settings = appSettings.settings
     override val applicationInfo: ApplicationInfo by inject()
 
-    override val developerSettings: StateFlow<DeveloperSettings?> = appSettings.developerModeFlow().flatMapLatest {
-        if (!it) {
+    override val developerSettings: StateFlow<DeveloperSettings?> = appSettings.developerModeFlow().flatMapLatest { devMode ->
+        if (!devMode) {
             flowOf(null)
         } else {
-            authentication.currentUser.map { user ->
-                DeveloperSettings(token = user?.token(false))
+            combine(
+                authentication.currentUser.map { user -> user?.token(false) },
+                appSettings.forceEnableAssistantFlow
+            ) { token, forceEnable ->
+                DeveloperSettings(token = token, forceEnableAssistant = forceEnable)
             }
         }
     }.stateIn(
@@ -84,12 +111,14 @@ class DefaultSettingsComponent(
     override val userEditableSettings: StateFlow<UserEditableSettings?> =
         combine(
             settings.getStringFlow(darkThemeConfigKey, DarkThemeConfig.FOLLOW_SYSTEM.toString()),
+            settings.getStringFlow(colorStyleKey, ColorStyle.Default.name),
             appSettings.experimentalFeaturesEnabledFlow,
             appSettings.notificationsEnabledFlow,
-        ) { darkThemeConfig, useExperimentalFeatures, useNotifications ->
+        ) { darkThemeConfig, colorStyle, useExperimentalFeatures, useNotifications ->
             UserEditableSettings(
                 useExperimentalFeatures = useExperimentalFeatures,
                 darkThemeConfig = DarkThemeConfig.valueOf(darkThemeConfig),
+                colorStyle = ColorStyle.fromString(colorStyle),
                 notificationsEnabled = useNotifications
             )
         }.stateIn(
@@ -101,6 +130,12 @@ class DefaultSettingsComponent(
     override fun updateDarkThemeConfig(darkThemeConfig: DarkThemeConfig) {
         coroutineScope.launch {
             settings.putString(darkThemeConfigKey, darkThemeConfig.toString())
+        }
+    }
+
+    override fun updateColorStyle(colorStyle: ColorStyle) {
+        coroutineScope.launch {
+            settings.putString(colorStyleKey, colorStyle.name)
         }
     }
 
@@ -117,6 +152,22 @@ class DefaultSettingsComponent(
         }
     }
 
+    override fun updateForceEnableAssistant(value: Boolean) {
+        coroutineScope.launch {
+            appSettings.setForceEnableAssistant(value)
+        }
+    }
+
+    override fun updateDeveloperMode(enabled: Boolean) {
+        coroutineScope.launch {
+            appSettings.setDeveloperMode(enabled)
+            if (!enabled) {
+                appSettings.setExperimentalFeaturesEnabled(false)
+                appSettings.setForceEnableAssistant(false)
+            }
+        }
+    }
+
     override fun enableDeveloperMode() {
         coroutineScope.launch {
             appSettings.setDeveloperMode(true)
@@ -125,7 +176,7 @@ class DefaultSettingsComponent(
 
     override fun sendNotifications() {
         coroutineScope.launch {
-            notificationSender?.sendNotification(NotificationSender.AllFuture)
+            notificationSender?.sendNotification(NotificationSender.AllBookmarked)
         }
     }
 
@@ -134,5 +185,6 @@ class DefaultSettingsComponent(
 
     companion object {
         const val darkThemeConfigKey = "darkThemeConfigKey"
+        const val colorStyleKey = "colorStyleKey"
     }
 }

@@ -4,29 +4,41 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.rememberPlaceholderState
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
-import com.google.android.horologist.compose.layout.ColumnItemType
-import com.google.android.horologist.compose.layout.rememberResponsiveColumnPadding
+import androidx.wear.compose.ui.tooling.preview.WearPreviewLargeRound
+import ee.schimke.composeai.preview.ScrollMode
+import ee.schimke.composeai.preview.ScrollingPreview
 import dev.johnoreilly.confetti.R
 import dev.johnoreilly.confetti.utils.QueryResult
 import dev.johnoreilly.confetti.wear.components.ScreenHeader
-import dev.johnoreilly.confetti.wear.components.SectionHeader
+import dev.johnoreilly.confetti.wear.components.bodyTextModifier
+import dev.johnoreilly.confetti.wear.components.ListSectionHeader
 import dev.johnoreilly.confetti.wear.components.SessionCard
+import dev.johnoreilly.confetti.wear.components.WearComponents
+import dev.johnoreilly.confetti.wear.preview.ConfettiPreviewScaffold
 import dev.johnoreilly.confetti.wear.preview.TestFixtures
-import dev.johnoreilly.confetti.wear.ui.ConfettiThemeFixed
 import kotlinx.datetime.toKotlinLocalDateTime
 import java.time.LocalDateTime
 
 
+context(components: WearComponents)
 @Composable
 fun BookmarksScreen(
     uiState: QueryResult<BookmarksUiState>,
@@ -36,12 +48,18 @@ fun BookmarksScreen(
     modifier: Modifier = Modifier,
 ) {
     val columnState = rememberTransformingLazyColumnState()
-
-    val columnPadding = rememberResponsiveColumnPadding(
-        first = ColumnItemType.ListHeader, last = ColumnItemType.Card
-    )
+    val transformationSpec = rememberTransformationSpec()
     val placeholderState = rememberPlaceholderState(uiState is QueryResult.Loading)
-    ScreenScaffold(modifier = modifier, scrollState = columnState, contentPadding = columnPadding) { contentPadding ->
+    val conference = (uiState as? QueryResult.Success)?.result?.conference
+    ScreenScaffold(
+        modifier = modifier,
+        scrollState = columnState,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) {
+                ScrollIndicator(columnState)
+            }
+        },
+    ) { contentPadding ->
         TransformingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = columnState,
@@ -51,7 +69,14 @@ fun BookmarksScreen(
                 is QueryResult.Success, QueryResult.Loading -> {
                     item {
                         ScreenHeader(
-                            text = stringResource(R.string.upcoming_sessions)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(
+                                    ListHeaderDefaults.minimumTopListContentPadding
+                                ),
+                            text = stringResource(R.string.upcoming_sessions),
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
 
@@ -62,6 +87,7 @@ fun BookmarksScreen(
                     items(itemCount) {
                         val session = upcoming?.get(it)
                         SessionCard(
+                            conference = conference,
                             session = session,
                             sessionSelected = {
                                 sessionSelected(it)
@@ -70,29 +96,43 @@ fun BookmarksScreen(
                             isBookmarked = true,
                             addBookmark = addBookmark,
                             removeBookmark = removeBookmark,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(
+                                    CardDefaults.minimumVerticalListContentPadding
+                                ),
                             placeholderState = placeholderState,
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
 
                     if ((uiState as? QueryResult.Success)?.result?.hasUpcomingBookmarks == false) {
                         item {
                             Text(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = bodyTextModifier(transformationSpec),
                                 text = stringResource(id = R.string.no_upcoming),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
 
                     item {
-                        SectionHeader(
-                            modifier = Modifier.fillMaxWidth(), text = stringResource(id = R.string.past_sessions)
+                        ListSectionHeader(
+                            conference = conference,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec),
+                            text = stringResource(id = R.string.past_sessions),
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
 
                     if (uiState is QueryResult.Success) {
                         items(uiState.result.past) { session ->
                             SessionCard(
+                                conference = conference,
                                 session = session,
                                 sessionSelected = {
                                     sessionSelected(it)
@@ -101,15 +141,23 @@ fun BookmarksScreen(
                                 isBookmarked = true,
                                 addBookmark = {},
                                 removeBookmark = {},
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .transformedHeight(this, transformationSpec)
+                                    .minimumVerticalContentPadding(
+                                        CardDefaults.minimumVerticalListContentPadding
+                                    ),
+                                transformation = SurfaceTransformation(transformationSpec),
                             )
                         }
 
                         if (uiState.result.past.isEmpty()) {
                             item {
                                 Text(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = bodyTextModifier(transformationSpec),
                                     text = stringResource(id = R.string.no_past),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -119,12 +167,19 @@ fun BookmarksScreen(
                 is QueryResult.Error -> {
                     item {
                         ScreenHeader(
-                            text = stringResource(R.string.upcoming_sessions)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(
+                                    ListHeaderDefaults.minimumTopListContentPadding
+                                ),
+                            text = stringResource(R.string.upcoming_sessions),
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
                     item {
                         Text(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = bodyTextModifier(transformationSpec),
                             text = uiState.exception.message ?: "Unknown Error Occurred",
                             color = MaterialTheme.colorScheme.errorDim
                         )
@@ -141,7 +196,7 @@ fun BookmarksScreen(
 @WearPreviewFontScales
 @Composable
 fun BookmarksPreview() {
-    ConfettiThemeFixed {
+    ConfettiPreviewScaffold {
         BookmarksScreen(
             uiState = QueryResult.Success(
                 BookmarksUiState(
@@ -158,7 +213,7 @@ fun BookmarksPreview() {
 @WearPreviewFontScales
 @Composable
 fun BookmarksPreviewLoading() {
-    ConfettiThemeFixed {
+    ConfettiPreviewScaffold {
         BookmarksScreen(uiState = QueryResult.Loading, sessionSelected = {}, addBookmark = {}, removeBookmark = {})
     }
 }
@@ -167,7 +222,7 @@ fun BookmarksPreviewLoading() {
 @WearPreviewFontScales
 @Composable
 fun BookmarksPreviewError() {
-    ConfettiThemeFixed {
+    ConfettiPreviewScaffold {
         BookmarksScreen(
             uiState = QueryResult.Error(Exception("Boom")),
             sessionSelected = {},
@@ -180,7 +235,7 @@ fun BookmarksPreviewError() {
 @WearPreviewFontScales
 @Composable
 fun BookmarksPreviewErrorLong() {
-    ConfettiThemeFixed {
+    ConfettiPreviewScaffold {
         BookmarksScreen(
             uiState = QueryResult.Error(Exception("Boom: This is a long error message for testing purposes and to ensure it will be cropped correctly.")),
             sessionSelected = {},
@@ -194,7 +249,7 @@ fun BookmarksPreviewErrorLong() {
 @WearPreviewFontScales
 @Composable
 fun BookmarksPreviewEmpty() {
-    ConfettiThemeFixed {
+    ConfettiPreviewScaffold {
         BookmarksScreen(
             uiState = QueryResult.Success(
                 BookmarksUiState(
@@ -206,4 +261,33 @@ fun BookmarksPreviewEmpty() {
             ), sessionSelected = {}, addBookmark = {}, removeBookmark = {})
     }
 }
+
+@WearPreviewLargeRound
+@ScrollingPreview(modes = [ScrollMode.LONG])
+@Composable
+fun BookmarksPreviewLong() {
+    ConfettiPreviewScaffold {
+        BookmarksScreen(
+            uiState = QueryResult.Success(
+                BookmarksUiState(
+                    conference = TestFixtures.kotlinConf2023.id,
+                    upcoming = listOf(
+                        TestFixtures.sessionDetails,
+                        TestFixtures.sessionDetails.copy(id = "b", title = "Jetpack Compose Deep Dive"),
+                        TestFixtures.sessionDetails.copy(id = "c", title = "Server-Driven UI Patterns"),
+                    ),
+                    past = listOf(
+                        TestFixtures.sessionDetails.copy(id = "p1", title = "Kotlin Symbol Processing"),
+                        TestFixtures.sessionDetails.copy(id = "p2", title = "Building Resilient Wear Apps"),
+                    ),
+                    now = LocalDateTime.of(2022, 1, 1, 1, 1).toKotlinLocalDateTime()
+                )
+            ),
+            sessionSelected = {},
+            addBookmark = {},
+            removeBookmark = {},
+        )
+    }
+}
+
 

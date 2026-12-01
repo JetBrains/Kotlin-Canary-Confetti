@@ -1,5 +1,4 @@
-import com.android.build.gradle.internal.tasks.factory.dependsOn
-import compat.patrouille.configureJavaCompatibility
+import com.gradleup.tapmoc.configureJavaCompatibility
 
 plugins {
   kotlin("multiplatform")
@@ -14,6 +13,10 @@ kotlin {
   sourceSets {
     val jvmMain by getting {
       dependencies {
+        implementation(project.dependencies.platform(libs.kotlinx.serialization.bom))
+        implementation(project.dependencies.platform(libs.ktor.bom))
+        implementation(project.dependencies.platform(libs.okhttp.bom))
+
         implementation(libs.jsonpath)
         implementation(libs.jsoup)
         implementation(libs.okhttp)
@@ -26,7 +29,7 @@ kotlin {
         implementation(libs.kaml)
         implementation(libs.bare.graphQL)
         implementation(libs.kotlinx.serialization)
-
+        implementation(libs.kotlin.csv)
         implementation(projects.backend.datastore)
       }
     }

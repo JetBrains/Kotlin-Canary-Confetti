@@ -15,12 +15,9 @@ kotlin {
 
     android {
         namespace = "dev.johnoreilly.confetti.proto"
-        compileSdk {
-            version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
-        }
+        compileSdk = AndroidSdk.compile
         minSdk = AndroidSdk.min
     }
-
     jvm()
 
     sourceSets {
@@ -31,4 +28,3 @@ kotlin {
         }
     }
 }
-

@@ -53,11 +53,12 @@ class AppDelegate : NSObject, UIApplicationDelegate, ObservableObject {
             },
             initialConferenceId: nil,
             settingsComponent: nil,
+            initialSessionId: nil,
             forceConferenceList: forceConferenceList
         )
     }
 
-    func onConferenceDeepLink(conferenceId: String) {
+    func onConferenceDeepLink(conferenceId: String, sessionId: String? = nil) {
         applicationLifecycle.destroy()
         applicationLifecycle = ApplicationLifecycle()
         appComponent = DefaultAppComponent(
@@ -71,6 +72,7 @@ class AppDelegate : NSObject, UIApplicationDelegate, ObservableObject {
             onSignIn: {},
             initialConferenceId: conferenceId,
             settingsComponent: nil,
+            initialSessionId: sessionId,
             forceConferenceList: false
         )
     }

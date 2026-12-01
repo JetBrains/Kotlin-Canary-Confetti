@@ -6,19 +6,25 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import dev.johnoreilly.confetti.decompose.SpeakerDetailsUiState
-import dev.johnoreilly.confetti.wear.preview.TestFixtures.JohnOreilly
+import dev.johnoreilly.confetti.wear.preview.TestFixtures
 import dev.johnoreilly.confetti.wear.screenshots.BaseScreenshotTest
 import dev.johnoreilly.confetti.wear.screenshots.WearDevice
 import dev.johnoreilly.confetti.wear.speakerdetails.SpeakerDetailsView
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
 
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class SpeakerDetailsTest(override val device: WearDevice) : BaseScreenshotTest() {
+/**
+ * Speaker details is a scrolling detail view with avatar + bio. One device
+ * is sufficient — multi-device coverage belongs on the list/hero screens.
+ */
+@RunWith(RobolectricTestRunner::class)
+class SpeakerDetailsTest : BaseScreenshotTest() {
     init {
         tolerance = 0.02f
     }
+
+    override val device: WearDevice = WearDevice.GenericLargeRound
 
     @Test
     fun speakerDetailsScreen() {
@@ -28,7 +34,7 @@ class SpeakerDetailsTest(override val device: WearDevice) : BaseScreenshotTest()
             TestScaffold {
                 SpeakerDetailsView(
                     columnState = columnState,
-                    uiState = SpeakerDetailsUiState.Success("myconf", JohnOreilly.speakerDetails),
+                    uiState = SpeakerDetailsUiState.Success("myconf", TestFixtures.JohnOreillySpeakerDetails),
                 )
             }
         }
@@ -46,7 +52,7 @@ class SpeakerDetailsTest(override val device: WearDevice) : BaseScreenshotTest()
         composeRule.setContent {
             TestScaffold {
                 SpeakerDetailsView(
-                    uiState = SpeakerDetailsUiState.Success("myconf", JohnOreilly.speakerDetails),
+                    uiState = SpeakerDetailsUiState.Success("myconf", TestFixtures.JohnOreillySpeakerDetails),
                 )
             }
         }

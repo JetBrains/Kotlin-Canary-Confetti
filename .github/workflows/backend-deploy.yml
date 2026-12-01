@@ -7,7 +7,7 @@ on:
       - 'main'
     paths:
       - 'backend/**'
-      - 'landing-page/**'
+      - 'website/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/libs.versions.toml'
@@ -22,13 +22,20 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     if: github.repository == 'joreilly/Confetti'
 
-    steps:
-    - uses: actions/checkout@v4
+    env:
+      # BuildFetch remote cache (see settings.gradle.kts). This is a trusted main-branch run, so
+      # ON_CI=true and the RW token let it push freshly-executed backend task outputs to the remote,
+      # seeding the cache that PR builds read from.
+      BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN: ${{ secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN }}
+      ON_CI: ${{ github.ref == 'refs/heads/main' }}
 
-    - uses: actions/setup-java@v4
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-java@v6
       with:
         distribution: 'zulu'
         java-version: 17
@@ -36,11 +43,22 @@ jobs:
     - name: Setup Gradle
       uses: gradle/gradle-build-action@v3.5.0
 
-    - uses: hashicorp/setup-terraform@v3
+    - uses: hashicorp/setup-terraform@v4
+
+    # pnpm's version comes from `packageManager`.
+    - uses: pnpm/action-setup@v6
+      with:
+        package_json_file: website/package.json
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: website/.node-version
+        cache: pnpm
+        cache-dependency-path: website/pnpm-lock.yaml
 
     - name: Build
       run: |
-        ./gradlew :setupCredentials uploadLandingPage
+        ./gradlew :setupCredentials uploadWebsite
         ./gradlew :backend:terraform:apply
         ./gradlew :backend:service-graphql:bumpCloudRunRevision
         ./gradlew :backend:service-import:bumpCloudRunRevision

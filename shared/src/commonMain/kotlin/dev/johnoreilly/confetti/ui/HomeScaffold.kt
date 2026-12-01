@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -14,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -22,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.johnoreilly.confetti.utils.isCompact
 import dev.johnoreilly.confetti.utils.isExpanded
+import dev.johnoreilly.confetti.utils.thenNotNull
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +35,8 @@ fun HomeScaffold(
     windowSizeClass: WindowSizeClass,
     topBarNavigationIcon: @Composable () -> Unit = {},
     topBarActions: @Composable RowScope.() -> Unit = {},
+    /** The title, drawn by the screen's components (a conference's design); [title] as text without it. */
+    titleContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val titleFontSize = if (windowSizeClass.isExpanded) {
@@ -44,19 +51,29 @@ fun HomeScaffold(
         TopAppBarDefaults.pinnedScrollBehavior()
     }
 
+    val hazeState = LocalHazeState.current
+
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .thenNotNull(hazeState) { state ->
+                hazeSource(state)
+            },
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text(
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp),
-                        maxLines = 2,
-                        textAlign = TextAlign.Center,
-                        text = title ?: "",
-                        fontSize = titleFontSize,
-                    )
+                    if (titleContent != null) {
+                        ProvideTextStyle(LocalTextStyle.current.copy(fontSize = titleFontSize), titleContent)
+                    } else {
+                        Text(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp),
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            text = title ?: "",
+                            fontSize = titleFontSize,
+                        )
+                    }
                 },
                 navigationIcon = topBarNavigationIcon,
                 actions = topBarActions,
@@ -69,8 +86,12 @@ fun HomeScaffold(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            content = content,
-        )
+        CompositionLocalProvider(
+            LocalTopBarCollapsedFraction provides scrollBehavior.state.collapsedFraction
+        ) {
+            Box(modifier = Modifier.padding(innerPadding).fillMaxSize(),
+                content = content,
+            )
+        }
     }
 }

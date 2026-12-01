@@ -34,14 +34,14 @@ android {
 }
 
 dependencies {
-    implementation(platform(libs.firebase.bom))
+    implementation(platform(libs.coil.bom))
+
     implementation(projects.shared)
 
     implementation(libs.coil.compose)
 
     implementation(libs.car.app.auto)
 
-    implementation(libs.play.services.auth)
 
     coreLibraryDesugaring(libs.desugar)
 }

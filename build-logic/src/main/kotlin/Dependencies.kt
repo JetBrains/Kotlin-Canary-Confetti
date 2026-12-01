@@ -1,10 +1,10 @@
 
 
 object AndroidSdk {
-    const val min = 24
+    const val min = 26
     const val compile = 37
     const val compileMinor = 2
-    const val target = compile
+    const val target = 36
 }
 
 object WearSdk {

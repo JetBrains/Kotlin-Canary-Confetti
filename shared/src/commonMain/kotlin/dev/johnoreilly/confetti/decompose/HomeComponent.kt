@@ -5,37 +5,51 @@ import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.bringToFront
 import com.arkivanov.decompose.router.stack.childStack
+import com.arkivanov.decompose.router.stack.pop
 import com.arkivanov.decompose.value.Value
+import com.arkivanov.decompose.value.MutableValue
+import com.arkivanov.decompose.childContext
 import dev.johnoreilly.confetti.BuildKonfig
 import dev.johnoreilly.confetti.auth.User
 import dev.johnoreilly.confetti.decompose.HomeComponent.Child
 import kotlinx.serialization.Serializable
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import dev.johnoreilly.confetti.AppSettings
+import dev.johnoreilly.confetti.utils.DateService
+import dev.johnoreilly.confetti.utils.createCurrentLocalDateTimeFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 interface HomeComponent {
 
     val conference: String
     val user: User?
     val stack: Value<ChildStack<*, Child>>
+    val upcomingBookmarksCount: Flow<Int>
 
-    fun isGeminiEnabled(): Boolean
+    suspend fun isAgentEnabled(): Boolean
     fun onSessionsTabClicked()
     fun onSpeakersTabClicked()
     fun onBookmarksTabClicked()
-    fun onVenueTabClicked()
+    fun onAccountTabClicked()
     fun onSearchClicked()
     fun onSwitchConferenceClicked()
-    fun onGetRecommendationsClicked()
+    fun onAgentClicked()
     fun onSignInClicked()
     fun onSignOutClicked()
     fun onShowSettingsClicked()
+    fun onBackClicked()
 
     sealed class Child {
         class Sessions(val component: SessionsComponent) : Child()
         class Speakers(val component: SpeakersComponent) : Child()
         class Bookmarks(val component: BookmarksComponent) : Child()
-        class Venue(val component: VenueComponent) : Child()
-        class Search(val component: SearchComponent) : Child()
-        class Recommendations(val component: RecommendationsComponent) : Child()
+        class Account(val component: AccountComponent) : Child()
     }
 }
 
@@ -49,7 +63,46 @@ class DefaultHomeComponent(
     private val onSignIn: () -> Unit,
     private val onSignOut: () -> Unit,
     private val onShowSettings: () -> Unit,
-) : HomeComponent, ComponentContext by componentContext {
+    private val onShowAgent: () -> Unit,
+    private val onVenueSelected: () -> Unit,
+    private val onShowSearch: () -> Unit,
+) : HomeComponent, KoinComponent, ComponentContext by componentContext {
+
+    private val dateService: DateService by inject()
+
+    private val sessionsComponent =
+        SessionsSimpleComponent(
+            componentContext = childContext("HomeSessions"),
+            conference = conference,
+            user = user,
+        )
+
+    private val loadedSessions = sessionsComponent
+        .uiState
+        .filterIsInstance<SessionsUiState.Success>()
+
+    private val bookmarks = loadedSessions
+        .map { state -> state.bookmarks }
+
+    private val sessions = loadedSessions
+        .map { state ->
+            state
+                .sessionsByStartTimeList
+                .flatMap { sessions -> sessions.values }
+                .flatten()
+        }
+        .combine(bookmarks) { sessions, bookmarks ->
+            sessions.filter { session -> session.id in bookmarks }
+        }
+
+    private val currentDateTimeFlow = dateService
+        .createCurrentLocalDateTimeFlow()
+
+    override val upcomingBookmarksCount: Flow<Int> = sessions
+        .combine(currentDateTimeFlow) { sessions, now ->
+            sessions.count { session -> session.endsAt >= now }
+        }
+        .flowOn(Dispatchers.Default)
 
     private val navigation = StackNavigation<Config>()
 
@@ -72,6 +125,8 @@ class DefaultHomeComponent(
                         user = user,
                         onSessionSelected = onSessionSelected,
                         onSignIn = onSignIn,
+                        persistTrackSelection = true,
+                        onSpeakerSelected = onSpeakerSelected,
                     )
                 )
 
@@ -95,39 +150,25 @@ class DefaultHomeComponent(
                     )
                 )
 
-            Config.Venue ->
-                Child.Venue(
-                    DefaultVenueComponent(
-                        componentContext = componentContext,
-                        conference = conference
-                    )
-                )
-
-            Config.Search ->
-                Child.Search(
-                    DefaultSearchComponent(
+            Config.Account ->
+                Child.Account(
+                    DefaultAccountComponent(
                         componentContext = componentContext,
                         conference = conference,
                         user = user,
-                        onSessionSelected = onSessionSelected,
-                        onSpeakerSelected = onSpeakerSelected,
+                        onVenueSelected = onVenueSelected,
+                        onSwitchConference = onSwitchConference,
+                        onShowSettings = onShowSettings,
                         onSignIn = onSignIn,
-                    )
-                )
-
-            Config.Recommendations ->
-                Child.Recommendations(
-                    DefaultRecommendationsComponent(
-                        componentContext = componentContext,
-                        conference = conference,
-                        user = user,
-                        onSessionSelected = onSessionSelected
+                        onSignOut = onSignOut,
                     )
                 )
         }
 
-    override fun isGeminiEnabled(): Boolean {
-        return BuildKonfig.GEMINI_API_KEY.isNotEmpty()
+    override suspend fun isAgentEnabled(): Boolean {
+        val appSettings: AppSettings by inject()
+        val forceEnable = appSettings.settings.getBoolean(AppSettings.FORCE_ENABLE_ASSISTANT, false)
+        return forceEnable || BuildKonfig.GEMINI_API_KEY.isNotEmpty()
     }
 
     override fun onSessionsTabClicked() {
@@ -142,20 +183,20 @@ class DefaultHomeComponent(
         navigation.bringToFront(Config.Bookmarks)
     }
 
-    override fun onVenueTabClicked() {
-        navigation.bringToFront(Config.Venue)
+    override fun onAccountTabClicked() {
+        navigation.bringToFront(Config.Account)
     }
 
     override fun onSearchClicked() {
-        navigation.bringToFront(Config.Search)
+        onShowSearch()
     }
 
     override fun onSwitchConferenceClicked() {
         onSwitchConference()
     }
 
-    override fun onGetRecommendationsClicked() {
-        navigation.bringToFront(Config.Recommendations)
+    override fun onAgentClicked() {
+        onShowAgent()
     }
 
     override fun onSignInClicked() {
@@ -170,6 +211,10 @@ class DefaultHomeComponent(
         onShowSettings()
     }
 
+    override fun onBackClicked() {
+        navigation.pop()
+    }
+
     @Serializable
     private sealed class Config {
         @Serializable
@@ -182,12 +227,6 @@ class DefaultHomeComponent(
         data object Bookmarks : Config()
 
         @Serializable
-        data object Venue : Config()
-
-        @Serializable
-        data object Search : Config()
-
-        @Serializable
-        data object Recommendations : Config()
+        data object Account : Config()
     }
 }

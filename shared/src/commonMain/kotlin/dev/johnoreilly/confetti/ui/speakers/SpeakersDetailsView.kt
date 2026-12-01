@@ -1,137 +1,143 @@
 package dev.johnoreilly.confetti.ui.speakers
 
+import dev.johnoreilly.confetti.preview.ComponentsPreview
+import dev.johnoreilly.confetti.ui.components.ConferenceComponents
+import dev.johnoreilly.confetti.ui.components.SpeakerHeaderModel
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
+import dev.johnoreilly.confetti.ui.SignInDialog
+import dev.johnoreilly.confetti.ui.bookmarks.Bookmark
+import dev.johnoreilly.confetti.ui.component.FullScreenPhotoDialog
+import coil3.compose.SubcomposeAsyncImage
 import confetti.shared.generated.resources.Res
 import confetti.shared.generated.resources.sessions
 import dev.johnoreilly.confetti.fragment.SpeakerDetails
-import dev.johnoreilly.confetti.ui.component.ConfettiHeader
+import dev.johnoreilly.confetti.ui.icons.ConfettiIcons
+import dev.johnoreilly.confetti.ui.icons.Person
+import dev.johnoreilly.confetti.preview.MobilePreviews
+import dev.johnoreilly.confetti.avatarUrl
+import dev.johnoreilly.confetti.preview.johnOreillySpeaker
+import dev.johnoreilly.confetti.preview.martinBonninSpeaker
 import dev.johnoreilly.confetti.ui.sessions.SocialIcon
 import org.jetbrains.compose.resources.stringResource
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+context(components: ConferenceComponents)
 fun SpeakerDetailsView(
     conference: String,
     speaker: SpeakerDetails,
+    isBookmarked: (sessionId: String) -> Boolean = { false },
+    addBookmark: (sessionId: String) -> Unit = {},
+    removeBookmark: (sessionId: String) -> Unit = {},
+    onNavigateToSignIn: () -> Unit = {},
+    isLoggedIn: Boolean = false,
     navigateToSession: (id: String) -> Unit,
     popBack: () -> Unit,
     onSocialLinkClicked: (String) -> Unit
 ) {
     val scrollState = rememberScrollState()
+    var showFullScreenPhoto by remember { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             CenterAlignedTopAppBar(
-                title = {
-                    SelectionContainer {
-                        Text(
-                            modifier = Modifier.padding(PaddingValues(start = 16.dp, end = 16.dp)),
-                            text = speaker.name,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                },
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = { popBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
-                )
+                ),
+                scrollBehavior = scrollBehavior,
             )
         },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { innerPadding ->
+        val navigationBarsPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val contentPaddings = remember { PaddingValues(horizontal = 16.dp, vertical = 8.dp) }
         Column(
             modifier = Modifier
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
                 .fillMaxSize()
-                .verticalScroll(state = scrollState),
+                .verticalScroll(state = scrollState)
+                .padding(bottom = 16.dp + navigationBarsPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            SelectionContainer {
-                Column(
-                    modifier = Modifier
-                        .padding(contentPaddings),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    speaker.tagline?.let { city ->
-                        Text(
-                            text = city,
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.size(16.dp))
-
-                    val url = "https://confetti-app.dev/images/avatar/${conference}/${speaker.id}"
-                    AsyncImage(
-                        model = url,
-                        contentDescription = speaker.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(240.dp)
-                            .clip(RoundedCornerShape(16.dp)),
+            Column(
+                modifier = Modifier.padding(contentPaddings),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                components.SpeakerHeader(
+                    SpeakerHeaderModel(
+                        conference = conference,
+                        speaker = speaker,
+                        onPhotoClick = { showFullScreenPhoto = true },
+                        onSocialLinkClicked = onSocialLinkClicked,
                     )
+                )
 
+                speaker.bio?.let { bio ->
                     Spacer(modifier = Modifier.size(24.dp))
-
-                    speaker.bio?.let { bio ->
+                    SelectionContainer {
                         Text(
                             text = bio,
                             style = MaterialTheme.typography.bodyLarge
                         )
-
-                        Spacer(modifier = Modifier.size(16.dp))
-                    }
-
-                    Row(
-                        Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        speaker.socials.forEach { socialsItem ->
-                            SocialIcon(
-                                modifier = Modifier.size(24.dp),
-                                socialItem = socialsItem,
-                                onClick = { onSocialLinkClicked(socialsItem.url) }
-                            )
-                        }
                     }
                 }
             }
@@ -139,39 +145,220 @@ fun SpeakerDetailsView(
             Spacer(modifier = Modifier.size(16.dp))
 
             SpeakerTalks(
-                modifier = Modifier.padding(contentPaddings),
+                conference = conference,
+                modifier = Modifier.padding(vertical = 8.dp),
                 sessions = speaker.sessions,
+                isBookmarked = isBookmarked,
+                addBookmark = addBookmark,
+                removeBookmark = removeBookmark,
+                onNavigateToSignIn = onNavigateToSignIn,
+                isLoggedIn = isLoggedIn,
                 navigateToSession = navigateToSession,
             )
+
+            // A promotion on speaker pages: a sponsor, a meetup, a survey.
+            if (components.hasPromo(SPEAKER_FOOTER, conference)) {
+                components.Promo(SPEAKER_FOOTER, conference, Modifier.fillMaxWidth().padding(16.dp))
+            }
         }
+    }
+
+    if (showFullScreenPhoto) {
+        FullScreenPhotoDialog(
+            photoUrl = speaker.avatarUrl(),
+            contentDescription = speaker.name,
+            onDismissRequest = { showFullScreenPhoto = false }
+        )
     }
 }
 
+/**
+ * The top of a speaker's page as Confetti draws it: photo, name, tagline and links. What
+ * [ConferenceComponents.SpeakerHeader] draws where a conference has no design of its own.
+ */
 @Composable
-fun SpeakerTalks(
-    sessions: List<SpeakerDetails.Session>,
-    navigateToSession: (id: String) -> Unit,
+fun SpeakerDetailsHeader(
+    speaker: SpeakerDetails,
+    onPhotoClick: () -> Unit,
+    onSocialLinkClicked: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SubcomposeAsyncImage(
+            model = speaker.avatarUrl(),
+            contentDescription = speaker.name,
+            loading = {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp
+                )
+            },
+            error = {
+                Icon(
+                    imageVector = ConfettiIcons.Person,
+                    contentDescription = speaker.name,
+                    modifier = Modifier
+                        .size(200.dp)
+                        .clip(CircleShape),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(200.dp)
+                .clip(CircleShape)
+                .clickable { onPhotoClick() }
+        )
 
-        ConfettiHeader(icon = Icons.Filled.Person, text = stringResource(Res.string.sessions))
+        Spacer(modifier = Modifier.size(16.dp))
 
-        Spacer(modifier = Modifier.size(8.dp))
+        SelectionContainer {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = speaker.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
 
-        Column(modifier) {
-            sessions.forEach { session ->
-                Row(
-                    Modifier
-                        .padding()
-                        .fillMaxWidth()
-                        .clickable {
-                            navigateToSession(session.id)
-                        }
-                        .padding(vertical = 8.dp)) {
-                    Text(session.title, style = MaterialTheme.typography.bodyLarge)
+                speaker.tagline?.let { tagline ->
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text(
+                        text = tagline,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (speaker.socials.isNotEmpty()) {
+            Spacer(modifier = Modifier.size(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                speaker.socials.forEach { socialsItem ->
+                    SocialIcon(
+                        modifier = Modifier.size(24.dp),
+                        socialItem = socialsItem,
+                        onClick = { onSocialLinkClicked(socialsItem.url) }
+                    )
                 }
             }
         }
     }
 }
+
+@Composable
+context(components: ConferenceComponents)
+fun SpeakerTalks(
+    conference: String,
+    sessions: List<SpeakerDetails.Session>,
+    isBookmarked: (sessionId: String) -> Boolean,
+    addBookmark: (sessionId: String) -> Unit,
+    removeBookmark: (sessionId: String) -> Unit,
+    onNavigateToSignIn: () -> Unit,
+    isLoggedIn: Boolean,
+    navigateToSession: (id: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showDialog by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth()) {
+
+        components.SectionHeader(conference, stringResource(Res.string.sessions), Icons.Filled.Event)
+
+        Spacer(modifier = Modifier.size(8.dp))
+
+        Column(modifier) {
+            sessions.forEachIndexed { index, session ->
+                val bookmarked = isBookmarked(session.id)
+                ListItem(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { navigateToSession(session.id) },
+                    headlineContent = {
+                        Text(
+                            text = session.title,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    },
+                    trailingContent = {
+                        Bookmark(
+                            isBookmarked = bookmarked,
+                            onBookmarkChange = { shouldAdd ->
+                                if (!isLoggedIn) {
+                                    showDialog = true
+                                    return@Bookmark
+                                }
+                                if (shouldAdd) {
+                                    addBookmark(session.id)
+                                } else {
+                                    removeBookmark(session.id)
+                                }
+                            }
+                        )
+                    }
+                )
+                if (index < sessions.lastIndex) {
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        SignInDialog(
+            onDismissRequest = { showDialog = false },
+            onSignInClicked = onNavigateToSignIn
+        )
+    }
+}
+
+@MobilePreviews
+@Composable
+internal fun SpeakerDetailsViewLoadedPreview() {
+    MaterialTheme {
+        ComponentsPreview {
+            SpeakerDetailsView(
+                conference = "kotlinconf2023",
+                speaker = johnOreillySpeaker,
+                isBookmarked = { false },
+                addBookmark = {},
+                removeBookmark = {},
+                isLoggedIn = true,
+                navigateToSession = {},
+                popBack = {},
+                onSocialLinkClicked = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Different speaker", widthDp = 411, heightDp = 914, showBackground = true)
+@Composable
+internal fun SpeakerDetailsViewAlternateSpeakerPreview() {
+    MaterialTheme {
+        ComponentsPreview {
+            SpeakerDetailsView(
+                conference = "kotlinconf2023",
+                speaker = martinBonninSpeaker,
+                isBookmarked = { false },
+                addBookmark = {},
+                removeBookmark = {},
+                isLoggedIn = true,
+                navigateToSession = {},
+                popBack = {},
+                onSocialLinkClicked = {},
+            )
+        }
+    }
+}
+
+/** The promotion placement on a speaker's page. */
+private const val SPEAKER_FOOTER = "speaker.footer"

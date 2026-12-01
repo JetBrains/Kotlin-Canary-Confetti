@@ -1,10 +1,13 @@
 package dev.johnoreilly.confetti.decompose
 
+import com.apollographql.cache.normalized.FetchPolicy
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.router.stack.ChildStack
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.childStack
 import com.arkivanov.decompose.router.stack.navigate
+import com.arkivanov.decompose.router.stack.pop
+import com.arkivanov.decompose.router.stack.push
 import com.arkivanov.decompose.router.stack.replaceAll
 import com.arkivanov.decompose.value.Value
 import dev.johnoreilly.confetti.AppSettings
@@ -24,7 +27,8 @@ interface AppComponent {
     fun setUser(user: User?)
 
     sealed class Child {
-        object Loading : Child()
+        object Initializing : Child()
+        class Onboarding(val component: OnboardingComponent) : Child()
         class Conferences(val component: ConferencesComponent) : Child()
         class Conference(val component: ConferenceComponent) : Child()
     }
@@ -36,6 +40,7 @@ class DefaultAppComponent(
     private val onSignIn: () -> Unit,
     initialConferenceId: String? = null,
     private val settingsComponent: SettingsComponent? = null,
+    initialSessionId: String? = null,
     // When true, always start on the conference list, ignoring the persisted
     // conference. Used by UI tests to get a deterministic start screen.
     private val forceConferenceList: Boolean = false,
@@ -48,7 +53,7 @@ class DefaultAppComponent(
     private val navigation = StackNavigation<Config>()
     private val notificationSender: NotificationSender? by inject()
 
-    private var user: User? = null
+    private var user: User? = authentication.currentUser.value
 
     private val defaultSettingsComponent = DefaultSettingsComponent(
         componentContext = componentContext,
@@ -63,6 +68,7 @@ class DefaultAppComponent(
             source = navigation,
             serializer = Config.serializer(),
             initialConfiguration = Config.Loading,
+            handleBackButton = true,
             childFactory = ::child,
         )
 
@@ -76,19 +82,24 @@ class DefaultAppComponent(
 
         coroutineScope.launch {
             if (initialConferenceId != null) {
-                selectAndNavigateToDeepLinkedConference(initialConferenceId)
+                selectAndNavigateToDeepLinkedConference(initialConferenceId, initialSessionId)
             } else if (forceConferenceList) {
                 showConferences()
-            } else {
-                val conference: String = repository.getConference()
-                if (conference == AppSettings.CONFERENCE_NOT_SET) {
-                    showConferences()
+            }
+            else if (stack.value.active.configuration is Config.Loading) {
+                if (!appSettings.isOnboardingCompleted()) {
+                    showOnboarding()
                 } else {
-                    val conferenceThemeColor = repository.getConferenceThemeColor()
-                    showConference(conference = conference, conferenceThemeColor = conferenceThemeColor)
+                    val conference: String = repository.getConference()
+                    if (conference == AppSettings.CONFERENCE_NOT_SET) {
+                        showConferences()
+                    } else {
+                        val conferenceThemeColor = repository.getConferenceThemeColor()
+                        showConference(conference = conference, conferenceThemeColor = conferenceThemeColor)
 
-                    // Take the opportunity to update any listeners of the conference
-                    repository.updateConfenceListeners(conference, conferenceThemeColor)
+                        // Take the opportunity to update any listeners of the conference
+                        repository.updateConfenceListeners(conference, conferenceThemeColor)
+                    }
                 }
             }
         }
@@ -96,15 +107,30 @@ class DefaultAppComponent(
 
 
     override fun setUser(user: User?) {
+        val previousUid = this.user?.uid
         this.user = user
-        onUserChanged(user?.uid)
+        if (previousUid != user?.uid) {
+            onUserChanged(user?.uid)
+        }
     }
 
-    private suspend fun selectAndNavigateToDeepLinkedConference(conferenceId: String) {
-        // todo, consider changing how conference theme colors are decided so that only knowing the conference
-        //  ID is enough to also get the right color
-        repository.setConference(conference = conferenceId, conferenceThemeColor = null)
-        showConference(conference = conferenceId, conferenceThemeColor = null)
+    private suspend fun selectAndNavigateToDeepLinkedConference(conferenceId: String, sessionId: String? = null) {
+        val conferenceThemeColor = fetchConferenceThemeColor(conferenceId)
+        repository.setConference(conference = conferenceId, conferenceThemeColor = conferenceThemeColor)
+        showConference(conference = conferenceId, conferenceThemeColor = conferenceThemeColor, initialSessionId = sessionId)
+    }
+
+    private suspend fun fetchConferenceThemeColor(conferenceId: String): String? {
+        return try {
+            repository.conferences(FetchPolicy.CacheFirst).data?.conferences
+                ?.firstOrNull { it.id == conferenceId }
+                ?.themeColor
+                ?: repository.conferences(FetchPolicy.NetworkOnly).data?.conferences
+                    ?.firstOrNull { it.id == conferenceId }
+                    ?.themeColor
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun onUserChanged(uid: String?) {
@@ -120,7 +146,26 @@ class DefaultAppComponent(
 
     private fun child(config: Config, componentContext: ComponentContext): Child =
         when (config) {
-            is Config.Loading -> Child.Loading
+            is Config.Loading -> Child.Initializing
+
+            is Config.Onboarding ->
+                Child.Onboarding(
+                    DefaultOnboardingComponent(
+                        componentContext = componentContext,
+                        onSignInRequested = onSignIn,
+                        onFinished = {
+                            coroutineScope.launch {
+                                val conference: String = repository.getConference()
+                                if (conference == AppSettings.CONFERENCE_NOT_SET) {
+                                    showConferences()
+                                } else {
+                                    val conferenceThemeColor = repository.getConferenceThemeColor()
+                                    showConference(conference = conference, conferenceThemeColor = conferenceThemeColor)
+                                }
+                            }
+                        }
+                    )
+                )
 
             is Config.Conferences ->
                 Child.Conferences(
@@ -132,6 +177,11 @@ class DefaultAppComponent(
                             }
                             showConference(conference = conference.id, conferenceThemeColor = conference.themeColor)
                         },
+                        onBack = if (config.isSwitching) {
+                            { navigation.pop() }
+                        } else {
+                            null
+                        }
                     )
                 )
 
@@ -142,23 +192,39 @@ class DefaultAppComponent(
                         user = user, 
                         conference = config.conference,
                         conferenceThemeColor = config.conferenceThemeColor,
-                        onSwitchConference = ::showConferences,
+                        onSwitchConference = ::switchConference,
                         onSignOut = {
                             onSignOut()
                             authentication.signOut()
                         },
                         onSignIn = onSignIn,
-                        settingsComponent = defaultSettingsComponent
+                        settingsComponent = defaultSettingsComponent,
+                        initialSessionId = config.initialSessionId,
                     )
                 )
         }
 
-    private fun showConferences() {
-        navigation.replaceAll(Config.Conferences)
+    private fun showOnboarding() {
+        navigation.replaceAll(Config.Onboarding)
     }
 
-    private fun showConference(conference: String, conferenceThemeColor: String?) {
-        navigation.replaceAll(Config.Conference(uid = user?.uid, conference = conference, conferenceThemeColor = conferenceThemeColor))
+    private fun showConferences() {
+        navigation.replaceAll(Config.Conferences())
+    }
+
+    private fun switchConference() {
+        navigation.push(Config.Conferences(isSwitching = true))
+    }
+
+    private fun showConference(conference: String, conferenceThemeColor: String?, initialSessionId: String? = null) {
+        navigation.replaceAll(
+            Config.Conference(
+                uid = user?.uid,
+                conference = conference,
+                conferenceThemeColor = conferenceThemeColor,
+                initialSessionId = initialSessionId,
+            )
+        )
     }
 
     @Serializable
@@ -167,13 +233,17 @@ class DefaultAppComponent(
         data object Loading : Config()
 
         @Serializable
-        data object Conferences : Config()
+        data object Onboarding : Config()
+
+        @Serializable
+        data class Conferences(val isSwitching: Boolean = false) : Config()
 
         @Serializable
         data class Conference(
             val uid: String?, // Unused, but needed to recreated the component when the user changes
             val conference: String,
             val conferenceThemeColor: String?,
+            val initialSessionId: String? = null,
         ) : Config()
     }
 }

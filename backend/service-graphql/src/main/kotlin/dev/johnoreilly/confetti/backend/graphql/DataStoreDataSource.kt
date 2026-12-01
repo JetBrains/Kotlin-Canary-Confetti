@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.backend.graphql
 
 import dev.johnoreilly.confetti.backend.datastore.DComparatorGe
+import kotlin.time.ExperimentalTime
 import dev.johnoreilly.confetti.backend.datastore.DComparatorLe
 import dev.johnoreilly.confetti.backend.datastore.DConfig
 import dev.johnoreilly.confetti.backend.datastore.DFilter
@@ -20,7 +23,8 @@ fun DConfig.toConference(): Conference {
         name = name,
         timezone = timeZone,
         days = days,
-        themeColor = themeColor
+        themeColor = themeColor,
+        tracks = tracks.map { Track(name = it.name, color = it.color) }
     )
 }
 
@@ -79,18 +83,30 @@ class DataStoreDataSource(private val conf: String, private val uid: String? = n
 
     override fun addBookmark(sessionId: String): Set<String> {
         if (uid == null) {
+            println("[BOOKMARK_DEBUG] DataStoreDataSource.addBookmark conf=$conf sessionId=$sessionId called with null uid")
             return emptySet()
         }
 
-        return datastore.addBookmark(uid, conf, sessionId)
+        return try {
+            datastore.addBookmark(uid, conf, sessionId)
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] DataStoreDataSource.addBookmark conf=$conf uid=$uid sessionId=$sessionId rethrowing: ${e.stackTraceToString()}")
+            throw e
+        }
     }
 
     override fun removeBookmark(sessionId: String): Set<String> {
         if (uid == null) {
+            println("[BOOKMARK_DEBUG] DataStoreDataSource.removeBookmark conf=$conf sessionId=$sessionId called with null uid")
             return emptySet()
         }
 
-        return datastore.removeBookmark(uid, conf, sessionId)
+        return try {
+            datastore.removeBookmark(uid, conf, sessionId)
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] DataStoreDataSource.removeBookmark conf=$conf uid=$uid sessionId=$sessionId rethrowing: ${e.stackTraceToString()}")
+            throw e
+        }
     }
 
     override fun speaker(id: String): Speaker {
@@ -183,7 +199,8 @@ class DataStoreDataSource(private val conf: String, private val uid: String? = n
                         LinkType.Other
                     }, url = it.url
                 )
-            }
+            },
+            recordingUrl = recordingUrl
         )
     }
 

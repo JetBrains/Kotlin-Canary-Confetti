@@ -1,57 +1,206 @@
 name: iOS CI
 
-on: pull_request
+on:
+  pull_request:
+  # Also run on main so gradle/actions/setup-gradle can seed the dependency and
+  # local build caches that PR runs then restore (Actions caches are only saved
+  # from the default branch and shared to PRs from there).
+  push:
+    branches: [ main ]
 
-# Cancel any current or previous job from the same PR
+# Cancel any current or previous job from the same PR (or main run)
 concurrency:
-  group: ios-${{ github.head_ref }}
+  group: ios-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: macos-latest
+  changes:
+    name: Detect iOS-relevant changes
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
     steps:
-      - uses: actions/checkout@v4
+      # Main builds always run to seed caches. Pull requests first use a cheap
+      # Linux job to avoid reserving a macOS runner for platform-only changes.
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - name: Decide whether to build iOS
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/ios-changes.py "$BASE_SHA" "$HEAD_SHA"
+          fi
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-latest
+    env:
+      # Read-only BuildFetch remote cache (see settings.gradle.kts): RO token and no ON_CI, so the
+      # Kotlin/Native compile Gradle runs (invoked by xcodebuild) only read from the cache. Absent
+      # on fork PRs, which disables the cache there.
+      BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN: ${{ secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN_RO }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
           java-version: 17
 
-      - name: Cache KMP libraries
-        uses: actions/cache@v4
+      # Restores the Gradle dependency cache and local build cache across runs so the
+      # Kotlin/Native framework compile (invoked by xcodebuild via ./gradlew
+      # :shared:embedAndSignAppleFrameworkForXcode) resolves from cache on unchanged code.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      # Restore on every run, but only save from main: a ~/.konan cache is 0.5-0.9 GB, so
+      # PR-scoped copies quickly blow the repo's 10 GB cache quota. restore-keys lets a
+      # libs.versions.toml change start from the previous konan cache instead of from cold
+      # (~20 min extra of Kotlin/Native setup).
+      - name: Restore KMP libraries
+        id: konan-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.konan
           key: ${{ runner.os }}-v1-${{ hashFiles('**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-v1-
 
       - name: Cache SPM downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
             ~/Library/Caches/org.swift.swiftpm
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
+          # Package.resolved is not committed, so include the Xcode project's
+          # package requirements instead of producing one constant empty hash.
+          key: ${{ runner.os }}-spm-${{ hashFiles('iosApp/iosApp.xcodeproj/project.pbxproj', '**/Package.resolved') }}
           restore-keys: |
             ${{ runner.os }}-spm-
-  
-      - name: Cache CocoaPods dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            Pods
-            ~/Library/Caches/CocoaPods
-          key: ${{ runner.os }}-pods-${{ hashFiles('**/Podfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pods-
 
-      - name: Set Xcode Version 16.4
+      - name: Set Xcode Version 26.6
         shell: bash
         run: |
-          xcodes select 16.4
-          
-      - name: Build iOS app
-        run: xcodebuild -allowProvisioningUpdates -project iosApp/iosApp.xcodeproj -configuration Debug -scheme iosApp -sdk iphoneos -destination name='iPhone 16 Pro'
+          xcodes select 26.6
 
+      # Matching a destination by device name intermittently times out on the hosted runners:
+      # xcodebuild waits ~60s and then reports "Unable to find a device matching ... iPhone 17
+      # Pro" even though the same image builds fine on other runs. Resolve a concrete simulator
+      # up front with simctl and address it by UDID instead, so the tests never depend on
+      # xcodebuild's own name matching.
+      - name: Select iOS Simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+
+          devices = json.load(sys.stdin)["devices"]
+          candidates = []
+          for runtime, entries in devices.items():
+              if "iOS" not in runtime:
+                  continue
+              for entry in entries:
+                  if entry.get("isAvailable") and entry["name"].startswith("iPhone"):
+                      candidates.append((runtime, entry["name"], entry["udid"]))
+
+          if not candidates:
+              sys.exit("no available iPhone simulator on this runner")
+
+          # Prefer the device the workflow used to pin, otherwise just take one that exists.
+          preferred = [c for c in candidates if c[1] == "iPhone 17 Pro"]
+          runtime, name, udid = (preferred or candidates)[0]
+          print(f"{name} ({runtime}) -> {udid}", file=sys.stderr)
+          print(udid)
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          # Start booting now so it overlaps the build; the test step waits for it to finish.
+          xcrun simctl boot "$udid" || true
+
+      # Build once for testing (app + test targets) on the simulator, then run the tests
+      # without rebuilding. Simulator builds skip code signing / provisioning entirely.
+      # Both steps target the one resolved simulator. A generic destination
+      # ('generic/platform=iOS Simulator') looks tempting here but builds a universal binary,
+      # asking Gradle for x86_64 as well - and this project drops iosX64, so that fails with
+      # "Xcode Requested Architecture Not Configured in Gradle". A concrete arm64 simulator
+      # keeps ARCHS single-arch.
+      - name: Build iOS app for testing
+        run: xcodebuild build-for-testing -project iosApp/iosApp.xcodeproj -configuration Debug -scheme iosApp -sdk iphonesimulator -destination "id=${{ steps.simulator.outputs.udid }}"
+
+      # Parallel testing clones the simulator and boots the clone (~5 min on the hosted
+      # runners) for a couple of short tests, so run them serially on the pre-booted device.
       - name: Run iOS unit tests
-        run: xcodebuild -allowProvisioningUpdates -project iosApp/iosApp.xcodeproj -configuration Debug -scheme iosApp -sdk iphoneos -destination name='iPhone 16 Pro' test -test-timeouts-enabled YES
+        run: |
+          xcrun simctl bootstatus "${{ steps.simulator.outputs.udid }}" -b
+          xcodebuild test-without-building -project iosApp/iosApp.xcodeproj -configuration Debug -scheme iosApp -sdk iphonesimulator -destination "id=${{ steps.simulator.outputs.udid }}" -test-timeouts-enabled YES -parallel-testing-enabled NO
+
+      # Launch the app on the same simulator and run the Maestro flow shared with the Android app,
+      # so runtime crashes (which the unit tests don't exercise) fail CI
+      # Fetch the release zip directly rather than piping get.maestro.mobile.dev to bash: that
+      # script doesn't retry, and exits 0 when the download fails (GitHub Releases returned 504s
+      # for ~20 min on 2026-11-08), so the failure only surfaced later as "maestro: command not found"
+      - name: Install Maestro
+        run: |
+          curl --fail --location --silent --show-error \
+            --retry 6 --retry-delay 30 --retry-all-errors \
+            -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          mkdir -p "$HOME/.maestro"
+          cp -R "$RUNNER_TEMP/maestro/." "$HOME/.maestro/"
+          "$HOME/.maestro/bin/maestro" --version
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+        env:
+          MAESTRO_VERSION: 2.11.0
+
+      - name: Run Maestro tests
+        env:
+          # Starting Maestro's iOS driver on a cold runner can take a few minutes (default limit ~2 min)
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
+        run: |
+          # build-for-testing above put the app in the default DerivedData (kept for the SPM cache)
+          app=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -type d -path '*/Build/Products/Debug-iphonesimulator/Confetti.app' | head -1)
+          xcrun simctl install "${{ steps.simulator.outputs.udid }}" "$app"
+          maestro --device "${{ steps.simulator.outputs.udid }}" test --debug-output maestro-debug -e APP_ID=dev.johnoreilly.confetti maestro/Confetti.flow
+
+      # takeScreenshot output: Maestro saves it under --debug-output's hidden .maestro directory
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: maestro-screenshot-ios
+          path: maestro-debug/**/takeScreenshot/*.png
+          include-hidden-files: true
+
+      - name: Collect iOS crash reports
+        if: failure()
+        run: |
+          mkdir -p maestro-debug/crash-reports
+          find "$HOME/Library/Logs/DiagnosticReports" -name 'Confetti*' -exec cp {} maestro-debug/crash-reports/ \; || true
+
+      # Maestro's logs, screenshots and view hierarchy, plus the app's crash report, to diagnose failures
+      # (Maestro writes under a hidden .maestro directory, hence include-hidden-files)
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: maestro-debug-ios
+          path: maestro-debug
+          include-hidden-files: true
+
+      - name: Save KMP libraries
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.konan-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}

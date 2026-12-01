@@ -5,32 +5,31 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import com.google.firebase.FirebaseApp
-import com.google.firebase.crashlytics.ktx.crashlytics
+import com.google.firebase.Firebase
+import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
-import com.google.firebase.ktx.Firebase
 import dev.johnoreilly.confetti.di.appModule
 import dev.johnoreilly.confetti.di.initKoin
 import dev.johnoreilly.confetti.work.SessionNotificationSender
-import dev.johnoreilly.confetti.work.SessionNotificationWorker
 import dev.johnoreilly.confetti.work.setupDailyRefresh
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
+import org.koin.core.context.GlobalContext
+import org.koin.core.module.Module
 
-class ConfettiApplication : Application() {
+open class ConfettiApplication : Application() {
 
-    private val isFirebaseInstalled
-        get() = try {
-            FirebaseApp.getInstance()
-            true
-        } catch (ise: IllegalStateException) {
-            false
-        }
+    /** Koin modules a build variant adds after the app's own, to override its bindings. */
+    protected open val variantModules: List<Module> get() = emptyList()
 
     override fun onCreate() {
         super.onCreate()
+
+        val isFirebaseInstalled =
+            FirebaseApp.getApps(this).isNotEmpty() || FirebaseApp.initializeApp(this) != null
 
         if (isFirebaseInstalled) {
             if (!BuildConfig.DEBUG) {
@@ -43,12 +42,15 @@ class ConfettiApplication : Application() {
             }
         }
 
-        initKoin {
-            androidLogger()
-            androidContext(this@ConfettiApplication)
-            modules(appModule)
+        if (GlobalContext.getOrNull() == null) {
+            initKoin {
+                androidLogger()
+                androidContext(this@ConfettiApplication)
+                modules(appModule)
+                modules(variantModules)
 
-            workManagerFactory()
+                workManagerFactory()
+            }
         }
 
         val workManager = get<WorkManager>()

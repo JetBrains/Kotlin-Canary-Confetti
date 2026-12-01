@@ -1,3 +1,8 @@
+// Explicit root project name for the included build. Without it Gradle warns that the
+// generated type-safe project accessors depend on the checkout folder name, which changes
+// the build-logic buildscript classpath across machines/CI and breaks build-cache reuse.
+rootProject.name = "build-logic"
+
 dependencyResolutionManagement {
     versionCatalogs {
         create("libs") {
@@ -29,12 +34,7 @@ pluginManagement {
             maven("https://packages.jetbrains.team/maven/p/cmp/dev")
             maven("https://packages.jetbrains.team/maven/p/kt/dev")
             gradlePluginPortal()
-            exclusiveContent {
-                forRepository { it.maven("https://storage.googleapis.com/apollo-snapshots/m2") }
-                filter {
-                    includeVersionByRegex("com.apollographql.execution", ".*", ".*SNAPSHOT.*")
-                }
-            }
+//            maven("https://galak.mbonnin.net/.m2/snapshots/")
         }
     }
 }

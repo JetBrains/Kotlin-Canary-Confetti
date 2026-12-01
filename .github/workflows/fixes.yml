@@ -5,7 +5,12 @@ on:
 
 jobs:
   build-android:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
+
+    env:
+      # Read-only BuildFetch remote cache (see settings.gradle.kts): RO token and no ON_CI, so this
+      # manual screenshot-fix run only reads from the cache. Absent on fork PRs (cache disabled).
+      BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN: ${{ secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN_RO }}
 
     permissions:
       # Give the default GITHUB_TOKEN write permission to commit and push the
@@ -13,12 +18,12 @@ jobs:
       contents: write
       
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         ref: ${{ github.head_ref }}
         lfs: 'true'
 
-    - uses: actions/setup-java@v4
+    - uses: actions/setup-java@v6
       with:
         distribution: 'zulu'
         java-version: 17
@@ -34,7 +39,7 @@ jobs:
       run: git config lfs.locksverify false      
 
     - name: Commit Screenshots
-      uses: 'stefanzweifel/git-auto-commit-action@v5'
+      uses: 'stefanzweifel/git-auto-commit-action@v7'
       with:
         commit_message: '🤖 Updates screenshots'
         file_pattern: '**/screenshotTest/**/*.png'

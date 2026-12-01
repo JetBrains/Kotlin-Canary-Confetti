@@ -1,0 +1,216 @@
+package dev.johnoreilly.confetti.livery
+
+import kotlinx.serialization.json.JsonObject
+
+/*
+ * Typed data for the app-filled contracts: what a screen hands a slot, whichever side draws it.
+ *
+ * The app's own model (Apollo's generated `SessionDetails`, `SpeakerDetails`) can't implement an
+ * interface we define, and it has fields no design should see (ids, abstracts, social links). So
+ * each contract gets a plain data class, and the app *copies* into it with one mapping function per
+ * model (see shared's ConferenceSlots.kt). That copy is the only place the app's model meets a
+ * design:
+ *
+ * - the fields are the contract's non-theme inputs, so a design can't read anything else;
+ * - [values] is where every value is trimmed to fit ([Input.fit]): an over-long value would fail
+ *   binding and drop the whole slot to its fallback;
+ * - ContractDataTest fails when the contract gains an input its data class doesn't fill.
+ *
+ * The native (fallback) composable can take the same class, so both arms of an experiment draw
+ * the same data and an old composable can be deleted without touching the screen around it.
+ */
+sealed interface ContractData {
+    val contract: ConfettiContract
+
+    /** The values keyed by the contract's own inputs and lists, already fitted. */
+    fun values(): Map<Field, Any>
+
+    /** The JSON a slot binds: exactly what a template sees. */
+    fun toJson(): JsonObject = contract.data(values())
+}
+
+private fun MutableMap<Field, Any>.putText(input: Input, value: String?) {
+    value?.takeIf { it.isNotBlank() }?.let { put(input, input.fit(it)) }
+}
+
+/** `confetti/conference@1`. */
+data class ConferenceCard(
+    val name: String,
+    val dates: String,
+    val location: String? = null,
+    val tagline: String? = null,
+    val live: Boolean = false,
+    val ticketsUrl: String? = null,
+) : ContractData {
+    override val contract get() = ConferenceContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = ConferenceContract
+        put(c.name, c.name.fit(name))
+        put(c.dates, c.dates.fit(dates))
+        putText(c.location, location)
+        putText(c.tagline, tagline)
+        put(c.live, live)
+        // Never trimmed: a cut URL goes somewhere else.
+        ticketsUrl?.takeIf { it.length <= (c.ticketsUrl.maxLength ?: Int.MAX_VALUE) }?.let { put(c.ticketsUrl, it) }
+    }
+}
+
+/** A speaker of a [SessionCard]: what the card shows, and what tapping them sends back. */
+data class SessionSpeaker(val id: String, val name: String)
+
+/** `confetti/session@1`. */
+data class SessionCard(
+    val title: String,
+    val speakers: String? = null,
+    val room: String? = null,
+    val time: String? = null,
+    val tag: String? = null,
+    val live: Boolean = false,
+    val bookmarked: Boolean = false,
+    /** Each its own tap target in a design (`openSpeaker`); [speakers] stays for older templates. */
+    val speakerList: List<SessionSpeaker> = emptyList(),
+) : ContractData {
+    override val contract get() = SessionContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = SessionContract
+        put(c.title, c.title.fit(title))
+        putText(c.speakers, speakers)
+        // Ids are never trimmed (a cut id opens nobody); a speaker whose id doesn't fit is left out.
+        speakerList.filter { it.name.isNotBlank() && it.id.length <= (c.speakerId.maxLength ?: Int.MAX_VALUE) }
+            .take(c.speakerList.max)
+            .map { mapOf(c.speakerName to c.speakerName.fit(it.name), c.speakerId to it.id) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { put(c.speakerList, it) }
+        putText(c.room, room)
+        putText(c.time, time)
+        putText(c.tag, tag)
+        put(c.live, live)
+        put(c.bookmarked, bookmarked)
+    }
+}
+
+/** `confetti/speaker@1`. */
+data class SpeakerCard(
+    val name: String,
+    val tagline: String? = null,
+    /** Only https binds (Livery PROTOCOL §6.1); anything else draws the design's placeholder. */
+    val photoUrl: String? = null,
+    val sessions: String? = null,
+) : ContractData {
+    override val contract get() = SpeakerContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = SpeakerContract
+        put(c.name, c.name.fit(name))
+        putText(c.tagline, tagline)
+        photoUrl?.takeIf { it.startsWith("https://") }?.let { put(c.photo, it) }
+        putText(c.sessions, sessions)
+    }
+}
+
+/**
+ * The first A/B test: Livery's conference designs against Confetti's own composables, the ones the
+ * slots fall back to anyway. Run with Firebase A/B Testing over Remote Config: one parameter per
+ * conference series, `sdui_<series>` (`sdui_droidcon`, `sdui_kotlinconf`), set to an arm. The app
+ * reads the arm before drawing (`SduiArms`), so the native arm never loads Livery, and every
+ * event from either arm carries `exp_sdui` with the same contract action names.
+ */
+object SduiExperiment {
+    const val ID = "sdui"
+
+    /** Confetti's own Compose UI: no Livery slot draws. */
+    const val NATIVE = "native"
+
+    /** The conference's Livery designs, falling back to the composables where there's no template. */
+    const val LIVERY = "livery"
+
+    val ARMS = listOf(NATIVE, LIVERY)
+
+    /** The design id native-arm events carry, so analytics can split taps by who drew them. */
+    const val NATIVE_DESIGN = "native"
+}
+
+/** `confetti/break@1`. */
+data class BreakCard(
+    val title: String,
+    val room: String? = null,
+    val time: String? = null,
+    val coffee: Boolean = false,
+    val social: Boolean = false,
+    val live: Boolean = false,
+) : ContractData {
+    override val contract get() = BreakContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = BreakContract
+        put(c.title, c.title.fit(title))
+        putText(c.room, room)
+        putText(c.time, time)
+        put(c.coffee, coffee)
+        put(c.social, social)
+        put(c.live, live)
+    }
+}
+
+/** `confetti/title@1`. */
+data class TitleCard(val title: String) : ContractData {
+    override val contract get() = TitleContract
+
+    override fun values(): Map<Field, Any> = mapOf(TitleContract.title to TitleContract.title.fit(title))
+}
+
+/** A link of a [SpeakerHeaderCard]: what the header shows, and what tapping it sends back. */
+data class SpeakerLink(val label: String, val url: String)
+
+/** `confetti/speaker-header@1`. */
+data class SpeakerHeaderCard(
+    val name: String,
+    val tagline: String? = null,
+    /** Only https binds (Livery PROTOCOL §6.1); anything else draws the design's placeholder. */
+    val photoUrl: String? = null,
+    val socials: List<SpeakerLink> = emptyList(),
+) : ContractData {
+    override val contract get() = SpeakerHeaderContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = SpeakerHeaderContract
+        put(c.name, c.name.fit(name))
+        putText(c.tagline, tagline)
+        photoUrl?.takeIf { it.startsWith("https://") }?.let { put(c.photo, it) }
+        // A URL is never cut (it would go somewhere else): a link whose URL doesn't fit is left out.
+        socials.filter { it.label.isNotBlank() && it.url.isNotBlank() && it.url.length <= (c.socialUrl.maxLength ?: Int.MAX_VALUE) }
+            .take(c.socials.max)
+            .map { mapOf(c.socialLabel to c.socialLabel.fit(it.label), c.socialUrl to it.url) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { put(c.socials, it) }
+    }
+}
+
+/** `confetti/session-header@1`. */
+data class SessionHeaderCard(
+    val title: String,
+    val time: String,
+    val room: String? = null,
+    /** Whether tapping the room opens the venue map (`openRoom`). */
+    val roomLink: Boolean = false,
+) : ContractData {
+    override val contract get() = SessionHeaderContract
+
+    override fun values(): Map<Field, Any> = buildMap {
+        val c = SessionHeaderContract
+        put(c.title, c.title.fit(title))
+        put(c.time, c.time.fit(time))
+        putText(c.room, room)
+        // No room, nothing to tap.
+        put(c.roomLink, roomLink && !room.isNullOrBlank())
+    }
+}
+
+/** `confetti/section@1`. */
+data class SectionCard(val title: String) : ContractData {
+    override val contract get() = SectionContract
+
+    override fun values(): Map<Field, Any> = mapOf(SectionContract.title to SectionContract.title.fit(title))
+}

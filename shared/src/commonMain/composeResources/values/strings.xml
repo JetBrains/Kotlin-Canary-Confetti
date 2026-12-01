@@ -6,6 +6,7 @@
     <string name="sessions">Sessions</string>
     <string name="speakers">Speakers</string>
     <string name="venue">Venue</string>
+    <string name="show_venue">Show venue</string>
     <string name="gemini">Gemini</string>
     <string name="search">Search</string>
     <string name="bookmarks">Bookmarks</string>
@@ -21,12 +22,18 @@
     <string name="dark_mode_config_system_default">System default</string>
     <string name="dark_mode_config_light">Light</string>
     <string name="dark_mode_config_dark">Dark</string>
+    <string name="color_style_preference">Colour style</string>
+    <string name="color_style_subtle">Subtle</string>
+    <string name="color_style_vibrant">Vibrant</string>
+    <string name="color_style_exact">Exact conference colour</string>
     <string name="dynamic_color_preference">Use Dynamic Color</string>
     <string name="dynamic_color_yes">Yes</string>
     <string name="dynamic_color_no">No</string>
     <string name="dismiss_dialog_button_text">OK</string>
-    <string name="use_experimental_features">Use Experimental Features</string>
     <string name="enable_notifications">Enable Notifications</string>
+    <string name="enable_notifications_desc">Get notifications for bookmarked talks.</string>
+    <string name="use_experimental_features">Use Experimental Features</string>
+    <string name="use_experimental_features_desc">Enable early features for testing.</string>
     <string name="settings_boolean_true">Yes</string>
     <string name="settings_boolean_false">No</string>
     <string name="developerSettings">Developer Settings\n</string>
@@ -41,6 +48,10 @@
     <string name="sign_in_lowercase">Sign in</string>
     <string name="switch_conference">Switch Conference</string>
     <string name="recommendations">Recommendations</string>
+    <string name="agent_assistant">Assistant</string>
+    <string name="agent_placeholder">Ask about sessions or speakers…</string>
+    <string name="agent_send">Send</string>
+    <string name="agent_restart">Restart chat</string>
     <string name="install_wear">Install on Wear</string>
     <string name="choose_conference">Choose Conference</string>
     <string name="search_placeholder">What are you looking for?</string>
@@ -52,4 +63,8 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="bookmarks_past">Past</string>
     <string name="bookmarks_upcoming">Upcoming</string>
+    <string name="slack_title">Slack</string>
+    <string name="slack_desc">Join the #confetti channel on KotlinLang Slack</string>
+    <string name="report_issue">Report Issue</string>
+    <string name="report_issue_desc">Report a bug or suggest an improvement on GitHub</string>
 </resources>

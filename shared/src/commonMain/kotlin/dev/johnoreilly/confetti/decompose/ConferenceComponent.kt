@@ -13,12 +13,11 @@ import com.arkivanov.essenty.backhandler.BackHandlerOwner
 import dev.johnoreilly.confetti.auth.User
 import dev.johnoreilly.confetti.decompose.ConferenceComponent.Child
 import kotlinx.serialization.Serializable
-import org.koin.core.component.KoinComponent
-
 
 interface ConferenceComponent : BackHandlerOwner {
 
     val stack: Value<ChildStack<*, Child>>
+    val conference: String
     val conferenceThemeColor: String?
 
     fun onBackClicked()
@@ -29,27 +28,38 @@ interface ConferenceComponent : BackHandlerOwner {
         class SessionDetails(val component: SessionDetailsComponent) : Child()
         class SpeakerDetails(val component: SpeakerDetailsComponent) : Child()
         class Settings(val component: SettingsComponent?) : Child()
+        class Agent(val component: ConferenceAgentComponent) : Child()
+        class Venue(val component: VenueComponent) : Child()
+        class Search(val component: SearchComponent) : Child()
     }
 }
 
 class DefaultConferenceComponent(
     componentContext: ComponentContext,
     private val user: User?,
-    private val conference: String,
+    override val conference: String,
     override val conferenceThemeColor: String?,
     private val onSwitchConference: () -> Unit,
     private val onSignOut: () -> Unit,
     private val onSignIn: () -> Unit,
-    private val settingsComponent: SettingsComponent?
-) : ConferenceComponent, KoinComponent, ComponentContext by componentContext {
+    private val settingsComponent: SettingsComponent?,
+    initialSessionId: String? = null,
+) : ConferenceComponent, ComponentContext by componentContext {
 
     private val navigation = StackNavigation<Config>()
+
 
     override val stack: Value<ChildStack<*, Child>> =
         childStack(
             source = navigation,
             serializer = Config.serializer(),
-            initialConfiguration = Config.Home,
+            initialStack = {
+                if (initialSessionId != null) {
+                    listOf(Config.Home, Config.SessionDetails(sessionId = initialSessionId))
+                } else {
+                    listOf(Config.Home)
+                }
+            },
             handleBackButton = true,
             childFactory = ::child,
         )
@@ -68,6 +78,9 @@ class DefaultConferenceComponent(
                         onSignIn = onSignIn,
                         onSignOut = onSignOut,
                         onShowSettings = { navigation.push(Config.Settings) },
+                        onShowAgent = { navigation.push(Config.Agent) },
+                        onVenueSelected = { navigation.push(Config.Venue) },
+                        onShowSearch = { navigation.push(Config.Search) },
                     )
                 )
 
@@ -81,6 +94,7 @@ class DefaultConferenceComponent(
                         onFinished = navigation::pop,
                         onSignIn = onSignIn,
                         onSpeakerSelected = { navigation.bringToFront(Config.SpeakerDetails(speakerId = it)) },
+                        onVenueSelected = { navigation.bringToFront(Config.Venue) },
                     )
                 )
 
@@ -90,12 +104,43 @@ class DefaultConferenceComponent(
                         componentContext = componentContext,
                         conference = conference,
                         speakerId = config.speakerId,
+                        user = user,
                         onSessionSelected = { navigation.bringToFront(Config.SessionDetails(sessionId = it)) },
+                        onSignIn = onSignIn,
                         onFinished = navigation::pop,
                     )
                 )
 
             is Config.Settings -> Child.Settings(settingsComponent)
+
+            is Config.Agent ->
+                Child.Agent(
+                    DefaultConferenceAgentComponent(
+                        componentContext = componentContext,
+                        conference = conference,
+                        userPhotoUrl = user?.photoUrl,
+                    )
+                )
+
+            is Config.Venue ->
+                Child.Venue(
+                    DefaultVenueComponent(
+                        componentContext = componentContext,
+                        conference = conference,
+                    )
+                )
+
+            is Config.Search ->
+                Child.Search(
+                    DefaultSearchComponent(
+                        componentContext = componentContext,
+                        conference = conference,
+                        user = user,
+                        onSessionSelected = { navigation.push(Config.SessionDetails(sessionId = it)) },
+                        onSpeakerSelected = { navigation.push(Config.SpeakerDetails(speakerId = it)) },
+                        onSignIn = onSignIn,
+                    )
+                )
         }
 
     override fun onBackClicked() {
@@ -119,5 +164,14 @@ class DefaultConferenceComponent(
 
         @Serializable
         data object Settings : Config()
+
+        @Serializable
+        data object Agent : Config()
+
+        @Serializable
+        data object Venue : Config()
+
+        @Serializable
+        data object Search : Config()
     }
 }

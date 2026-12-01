@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.kgp.jvm)
     alias(libs.plugins.ksp)
     alias(libs.plugins.gratatouille)
-    alias(libs.plugins.compat.patrouille)
+    alias(libs.plugins.tapmoc)
 }
 
 dependencies {
@@ -11,8 +11,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.plugin.kotlin)
     implementation(libs.plugin.android.application)
+    implementation(libs.plugin.androidx.baselineprofile)
     implementation(libs.plugin.apollo)
-    implementation(libs.apollo.execution.gradle.plugin)
+    implementation(libs.galak.gradle.plugin)
     implementation(libs.plugin.ksp)
     implementation(libs.plugin.kotlin.serialization)
     implementation(libs.plugin.kotlin.spring)
@@ -32,12 +33,12 @@ dependencies {
     implementation(libs.google.cloud.run)
     implementation(libs.kotlinx.datetime)
     implementation(libs.roborazzi.gradle.plugin)
-    implementation(libs.compat.patrouille)
+    implementation(libs.tapmoc)
 }
 
 group = "build-logic"
 
-compatPatrouille {
+tapmoc {
     java(17)
     kotlin(embeddedKotlinVersion)
 }

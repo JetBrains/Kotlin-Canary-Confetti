@@ -2,7 +2,12 @@ package dev.johnoreilly.confetti.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Assistant
+import androidx.compose.material.icons.filled.MeetingRoom
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,11 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import coil3.compose.AsyncImage
 import confetti.shared.generated.resources.Res
-import confetti.shared.generated.resources.recommendations
+import confetti.shared.generated.resources.agent_assistant
 import confetti.shared.generated.resources.settings_title
 import confetti.shared.generated.resources.sign_in_lowercase
 import confetti.shared.generated.resources.sign_out
@@ -35,14 +41,14 @@ data class AccountInfo(
 @Composable
 fun AccountIcon(
     onSwitchConference: () -> Unit,
-    onGetRecommendations: () -> Unit,
+    onOpenAgent: () -> Unit,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onShowSettings: () -> Unit,
     installOnWear: () -> Unit,
     //wearSettingsUiState: WearUiState,
     info: AccountInfo?,
-    showRecommendationsOption: Boolean
+    showAgentOption: Boolean
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -77,6 +83,7 @@ fun AccountIcon(
         if (info != null) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.sign_out)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
                 onClick = {
                     onSignOut()
                     showMenu = false
@@ -86,6 +93,7 @@ fun AccountIcon(
         } else {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.sign_in_lowercase)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null) },
                 onClick = {
                     showMenu = false
                     onSignIn()
@@ -95,6 +103,7 @@ fun AccountIcon(
         }
         DropdownMenuItem(
             text = { Text(stringResource(Res.string.switch_conference)) },
+            leadingIcon = { Icon(Icons.Default.MeetingRoom, contentDescription = null) },
             onClick = {
                 showMenu = false
                 onSwitchConference()
@@ -102,18 +111,20 @@ fun AccountIcon(
             modifier = Modifier.testTag("MenuItemSwitchConference")
         )
 
-        if (showRecommendationsOption) {
+        if (showAgentOption) {
             DropdownMenuItem(
-                text = { Text(stringResource(Res.string.recommendations)) },
+                text = { Text(stringResource(Res.string.agent_assistant)) },
+                leadingIcon = { Icon(Icons.Default.Assistant, contentDescription = null) },
                 onClick = {
                     showMenu = false
-                    onGetRecommendations()
+                    onOpenAgent()
                 }
             )
         }
 
         DropdownMenuItem(
             text = { Text(stringResource(Res.string.settings_title)) },
+            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
             onClick = {
                 showMenu = false
                 onShowSettings()
@@ -132,24 +143,32 @@ fun AccountIcon(
     }
 }
 
-//@Preview(uiMode = UI_MODE_NIGHT_YES, name = "night theme")
-//@Preview(uiMode = UI_MODE_NIGHT_NO, name = "light theme")
-//@Composable
-//private fun AccountIconPreview() {
-//    val wearUiState = WearUiState()
-//    ConfettiTheme {
-//        Surface {
-//            AccountIcon(
-//                onSwitchConference = {},
-//                onGetRecommendations = {},
-//                onSignIn = {},
-//                onSignOut = {},
-//                onShowSettings = {},
-//                installOnWear = {},
-//                wearSettingsUiState = wearUiState,
-//                info = AccountInfo(),
-//                showRecommendationsOption = false
-//            )
-//        }
-//    }
-//}
+@Preview(name = "Signed out", widthDp = 64, heightDp = 64, showBackground = true)
+@Composable
+internal fun AccountIconSignedOutPreview() {
+    AccountIcon(
+        onSwitchConference = {},
+        onOpenAgent = {},
+        onSignIn = {},
+        onSignOut = {},
+        onShowSettings = {},
+        installOnWear = {},
+        info = null,
+        showAgentOption = false,
+    )
+}
+
+@Preview(name = "Signed in", widthDp = 64, heightDp = 64, showBackground = true)
+@Composable
+internal fun AccountIconSignedInPreview() {
+    AccountIcon(
+        onSwitchConference = {},
+        onOpenAgent = {},
+        onSignIn = {},
+        onSignOut = {},
+        onShowSettings = {},
+        installOnWear = {},
+        info = AccountInfo(),
+        showAgentOption = true,
+    )
+}

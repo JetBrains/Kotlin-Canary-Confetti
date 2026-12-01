@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.backend.import
 
 import GridTable
@@ -9,9 +11,9 @@ import dev.johnoreilly.confetti.backend.datastore.DPartnerGroup
 import dev.johnoreilly.confetti.backend.datastore.DRoom
 import dev.johnoreilly.confetti.backend.datastore.DSession
 import dev.johnoreilly.confetti.backend.datastore.DSpeaker
+import dev.johnoreilly.confetti.backend.datastore.DTrack
 import dev.johnoreilly.confetti.backend.datastore.DVenue
 import dev.johnoreilly.confetti.backend.datastore.DataStore
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -20,6 +22,8 @@ import net.mbonnin.bare.graphql.asList
 import net.mbonnin.bare.graphql.asMap
 import net.mbonnin.bare.graphql.asString
 import net.mbonnin.bare.graphql.cast
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 object Sessionize {
     private val devFestStockholm2023 = "https://sessionize.com/api/v2/nt4ryvlm/view/all"
@@ -34,6 +38,34 @@ object Sessionize {
         val sessions: List<DSession>,
         val speakers: List<DSpeaker>,
     )
+
+    suspend fun importAndroidMakers2026(): Int {
+        return writeData(
+            getData(
+                url = "https://sessionize.com/api/v2/kqy4c3ye/view/All",
+            ),
+            config = DConfig(
+                id = ConferenceId.AndroidMakers2026.id,
+                name = "AndroidMakers by droidcon 2026",
+                timeZone = "Europe/Paris",
+                themeColor = "0xffFB5C49"
+            ),
+            venue = DVenue(
+                id = "conference",
+                name = "Beffroi de Montrouge",
+                address = "Av. de la République, 92120 Montrouge",
+                description = mapOf(
+                    "en" to "Cool venue",
+                    "fr" to "Venue fraiche",
+                ),
+                latitude = 48.8188958,
+                longitude = 2.3193016,
+                imageUrl = "https://www.beffroidemontrouge.com/wp-content/uploads/2019/09/moebius-1.jpg",
+                floorPlanUrl = "https://storage.googleapis.com/androidmakers-static/floor_plan.png"
+            ),
+            partnerGroups = emptyList()
+        )
+    }
 
     suspend fun importAndroidMakers2025(): Int {
         return writeData(
@@ -362,7 +394,9 @@ object Sessionize {
         id: String,
         name: String,
         url: String,
-        themeColor: String
+        themeColor: String,
+        days: List<LocalDate> = emptyList(),
+        tracks: List<DTrack> = emptyList()
     ): Int {
         return writeData(
             getData(url),
@@ -370,7 +404,9 @@ object Sessionize {
                 id = id,
                 name = name,
                 timeZone = "Europe/Berlin",
-                themeColor = themeColor
+                days = days,
+                themeColor = themeColor,
+                tracks = tracks
             ),
             venue = DVenue(
                 id = "main",
@@ -382,7 +418,7 @@ object Sessionize {
                 ),
                 latitude = 52.500218,
                 longitude = 13.270753,
-                imageUrl = "https://berlin.droidcon.com/wp-content/uploads/2022/05/CitycubeBW.png",
+                imageUrl = "https://upload.wikimedia.org/wikipedia/commons/a/a3/Westend_CityCube_Berlin.JPG",
                 floorPlanUrl = null
             )
         )
@@ -415,6 +451,36 @@ object Sessionize {
         )
     }
 
+    suspend fun importNextAppDevConBerlin2026(): Int {
+        return importDroidconBerlin(
+            ConferenceId.NextAppDevConBerlin2026.id,
+            "next.app devCon Berlin 2026",
+            "https://sessionize.com/api/v2/yak5yl8m/view/All",
+            "0xFF04723D",
+            days = listOf(
+                LocalDate(2026, 10, 7),
+                LocalDate(2026, 10, 8),
+                LocalDate(2026, 10, 9)
+            ),
+            // Matches nextappcon.com's actual sub-conference pages (droidcon, fluttercon,
+            // reactcon, swiftcon, mascon, xr-mobile-showcase, agentic-coding-con,
+            // techlead-summit). "cross-over track" is a Sessionize tagging artifact, not a
+            // sub-conference attendees pick, so it's deliberately excluded here.
+            // Colors sampled directly from nextappcon.com/agenda's own topic filter dots, so
+            // Confetti's track colors match the official site rather than being invented here.
+            tracks = listOf(
+                DTrack("droidCon", "0xFF00FF4F"),
+                DTrack("flutterCon", "0xFF008BFF"),
+                DTrack("reactCon", "0xFFA26CFF"),
+                DTrack("swiftCon", "0xFFFF4600"),
+                DTrack("masCon", "0xFF29F3E9"),
+                DTrack("xr&game devsCon", "0xFFFF55E7"),
+                DTrack("agentic codingCon", "0xFFFFA400"),
+                DTrack("techlead summit", "0xFF7EBFF9"),
+            )
+        )
+    }
+
 
     private val businessDesignCenter = DVenue(
         id = "main",
@@ -426,7 +492,7 @@ object Sessionize {
         ),
         latitude = 51.5342463,
         longitude = -0.1068864,
-        imageUrl = "https://london.droidcon.com/wp-content/uploads/sites/3/2022/07/Venue2-1.png",
+        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/e/eb/Business_Design_Centre_exterior.jpg",
         floorPlanUrl = null
     )
 
@@ -466,7 +532,7 @@ object Sessionize {
                 latitude = 37.7679982,
                 longitude = -122.3934354,
                 description = emptyMap(),
-                imageUrl = "https://www.nodesummit.com/wp-content/uploads/UCSF-Mission-Bay-Center_node-summit.jpg",
+                imageUrl = "https://media.eventective.com/1891691_lg.jpg",
                 floorPlanUrl = null
             ),
             partnerGroups = emptyList()
@@ -493,7 +559,7 @@ object Sessionize {
                 latitude = 40.7533911,
                 longitude = -73.9860439,
                 description = emptyMap(),
-                imageUrl = "https://nyc.droidcon.com/wp-content/uploads/sites/2/2023/04/nyc-hotel.png",
+                imageUrl = "https://www.tagvenue.com/resize/68/12/widen-1680-noupsize;54147-jay-conference-bryant-park-venue.jpeg",
                 floorPlanUrl = null
             ),
             partnerGroups = emptyList()
@@ -545,7 +611,7 @@ object Sessionize {
                 ),
                 latitude = 51.5342463,
                 longitude = -0.1068864,
-                imageUrl = "https://london.droidcon.com/wp-content/uploads/sites/3/2022/07/Venue2-1.png",
+                imageUrl = "https://upload.wikimedia.org/wikipedia/commons/e/eb/Business_Design_Centre_exterior.jpg",
                 floorPlanUrl = null
             )
         )
@@ -750,6 +816,34 @@ object Sessionize {
         )
     }
 
+    suspend fun importKotlinConf2026(): Int {
+        return writeData(
+            getData(
+                url = "https://sessionize.com/api/v2/2r0suvtg/view/All",
+                zoneId = "Europe/Berlin",
+            ),
+            config = DConfig(
+                id = ConferenceId.KotlinConf2026.id,
+                name = "KotlinConf 2026",
+                timeZone = "Europe/Berlin",
+                days = listOf(LocalDate(2026, 5, 20), LocalDate(2026, 5, 22)),
+                themeColor = "0xFF7F52FF"
+            ),
+            venue = DVenue(
+                id = "main",
+                name = "ICM Munich",
+                address = "Messe, Munich",
+                description = mapOf(
+                    "en" to "ICM Munich",
+                ),
+                latitude = 48.1366,
+                longitude = 11.6925,
+                imageUrl = "https://kotlinconf.com/static/ab2c0b11991e57b740b29bf2dd85ff4e/8218c/image-1.webp",
+                floorPlanUrl = null
+            )
+        )
+    }
+
     suspend fun importDroidconLisbon2024(): Int {
         return writeData(
             getData("https://sessionize.com/api/v2/k3h4w594/view/All"),
@@ -759,21 +853,36 @@ object Sessionize {
                 timeZone = "Europe/Lisbon",
                 themeColor = "0xFFFF7256"
             ),
-            venue = DVenue(
-                id = "main",
-                name = "Fórum Cultural de Alcochete",
-                address = "Fórum Cultural de Alcochete",
-                description = mapOf(
-                    "en" to "Fórum Cultural de Alcochete",
-                    "fr" to "Fórum Cultural de Alcochete.",
-                ),
-                latitude = 38.7458978,
-                longitude = -8.9743295,
-                imageUrl = "https://static.wixstatic.com/media/eb9bc0_1da6dc27109b4624b43f71701f60e90e~mv2.jpg/v1/crop/x_0,y_622,w_4096,h_1828/fill/w_531,h_237,al_c,q_80,usm_0.66_1.00_0.01,enc_auto/forum%20cultural%20alcochete.jpg",
-                floorPlanUrl = null
-            )
+            venue = forumCulturalAlcochete,
         )
     }
+
+    suspend fun importDroidconLisbon2026(): Int {
+        return writeData(
+            getData(url = "https://sessionize.com/api/v2/ggr1u429/view/All", zoneId = "Europe/Lisbon"),
+            config = DConfig(
+                id = ConferenceId.DroidConLisbon2026.id,
+                name = "droidcon Lisbon 2026",
+                timeZone = "Europe/Lisbon",
+                themeColor = "0xFFFF7256"
+            ),
+            venue = forumCulturalAlcochete,
+        )
+    }
+
+    private val forumCulturalAlcochete = DVenue(
+        id = "main",
+        name = "Fórum Cultural de Alcochete",
+        address = "Fórum Cultural de Alcochete",
+        description = mapOf(
+            "en" to "Fórum Cultural de Alcochete",
+            "fr" to "Fórum Cultural de Alcochete.",
+        ),
+        latitude = 38.7458978,
+        longitude = -8.9743295,
+        imageUrl = "https://static.wixstatic.com/media/eb9bc0_1da6dc27109b4624b43f71701f60e90e~mv2.jpg/v1/crop/x_0,y_622,w_4096,h_1828/fill/w_531,h_237,al_c,q_80,usm_0.66_1.00_0.01,enc_auto/forum%20cultural%20alcochete.jpg",
+        floorPlanUrl = null
+    )
 
 
     suspend fun importDroidconLondon2024(): Int {
@@ -799,6 +908,75 @@ object Sessionize {
                 themeColor = "0xFF75E1C6"
             ),
             venue = businessDesignCenter,
+        )
+    }
+
+    suspend fun importDroidconLondon2026(): Int {
+        return writeData(
+            getData(url = "https://sessionize.com/api/v2/quzwtqk1/view/All", zoneId = "Europe/London"),
+            config = DConfig(
+                id = ConferenceId.DroidConLondon2026.id,
+                name = "droidcon London 2026",
+                timeZone = "Europe/London",
+                themeColor = "0xFF75E1C6"
+            ),
+            venue = businessDesignCenter,
+        )
+    }
+
+    suspend fun importDroidconUSA2026(): Int {
+        val timeZone = "America/New_York"
+        return writeData(
+            getData(url = "https://sessionize.com/api/v2/gl1b6col/view/All", zoneId = timeZone),
+            config = DConfig(
+                id = ConferenceId.DroidconUSA2026.id,
+                name = "droidcon USA 2026",
+                timeZone = timeZone,
+                days = listOf(
+                    LocalDate(2026, 7, 16),
+                    LocalDate(2026, 7, 17)
+                ),
+                themeColor = "0xFFED1C24"
+            ),
+            venue = DVenue(
+                id = "main",
+                name = "Orange County Convention Center",
+                address = "P.O. Box 691509, Orlando, FL 32869-1509",
+                description = mapOf(
+                    "en" to "The Orange County Convention Center (OCCC), located in the heart of Central Florida and only fifteen minutes from the Orlando International Airport.",
+                ),
+                latitude = 28.4253,
+                longitude = -81.4683,
+                imageUrl = "https://static.wixstatic.com/media/6e1ab2_6388f2cd6bea4472bfe293d8ac7c7413~mv2.jpeg",
+                floorPlanUrl = null
+            ),
+            partnerGroups = emptyList()
+        )
+    }
+
+    suspend fun importDroidconIndia2026(): Int {
+        return writeData(
+            getData(url = "https://sessionize.com/api/v2/qfgx6adj/view/All", zoneId = "Asia/Kolkata"),
+            config = DConfig(
+                id = ConferenceId.DroidconIndia2026.id,
+                name = "Droidcon India 2026",
+                timeZone = "Asia/Kolkata",
+                days = listOf(LocalDate(2026, 11, 20)),
+                themeColor = "0xFF0055FF"
+            ),
+            venue = DVenue(
+                id = "main",
+                name = "Conrad Bengaluru",
+                address = "25/3, Kensington Road, Halasuru, Bengaluru, Karnataka 560008, India",
+                description = mapOf(
+                    "en" to "The Conrad Bengaluru rises 24 stories above the Central Business District with sweeping views of Ulsoor Lake.",
+                ),
+                latitude = 12.9753396,
+                longitude = 77.6207075,
+                imageUrl = "https://static.wixstatic.com/media/6e1ab2_54f9e2b310f3438d8274c45cd5d832be~mv2.jpeg",
+                floorPlanUrl = null
+            ),
+            partnerGroups = emptyList()
         )
     }
 
@@ -846,6 +1024,30 @@ object Sessionize {
                 longitude = 21.0453105,
                 imageUrl = "https://i.postimg.cc/GmVdqZsq/campus-outside.jpg",
                 floorPlanUrl = null
+            ),
+        )
+    }
+
+    suspend fun importDevFestVenice2025(): Int {
+        return writeData(
+            getData("https://sessionize.com/api/v2/pybh3nyp/view/All"),
+            config = DConfig(
+                id = ConferenceId.DevFestVenice2025.id,
+                name = "DevFest Venice 2025",
+                timeZone = "Europe/Rome",
+                themeColor = "0xFF0000FF"
+            ),
+            venue = DVenue(
+                id = "main",
+                name = "Campus Scientifico Università Ca' Foscari",
+                address = "Via Torino, 155 Mestre, Venezia VE, 30170",
+                description = mapOf(
+                    "en" to "Campus Scientifico Università Ca' Foscari",
+                ),
+                latitude = 45.4779997,
+                longitude = 12.2551719,
+                imageUrl = "https://live.staticflickr.com/65535/51266563060_17dacd7037_5k.jpg",
+                floorPlanUrl = null,
             ),
         )
     }
@@ -1021,6 +1223,7 @@ object Sessionize {
                 speakers = it.get("speakers").asList.map { it.asString },
                 shortDescription = null,
                 links = linksFor(it.get("id").asString),
+                recordingUrl =  it.get("recordingUrl")?.asString,
             )
         }
     }

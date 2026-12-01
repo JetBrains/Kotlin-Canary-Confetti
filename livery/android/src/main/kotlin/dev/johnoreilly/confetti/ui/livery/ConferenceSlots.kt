@@ -1,0 +1,310 @@
+package dev.johnoreilly.confetti.ui.livery
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import dev.johnoreilly.confetti.decompose.SessionsUiState
+import dev.johnoreilly.confetti.fragment.SessionDetails
+import dev.johnoreilly.confetti.fragment.SpeakerDetails
+import dev.johnoreilly.confetti.isBreak
+import dev.johnoreilly.confetti.isService
+import dev.johnoreilly.confetti.livery.BreakCard
+import dev.johnoreilly.confetti.livery.ConferenceCard
+import dev.johnoreilly.confetti.livery.ConferenceContract
+import dev.johnoreilly.confetti.livery.SectionCard
+import dev.johnoreilly.confetti.livery.SessionCard
+import dev.johnoreilly.confetti.livery.SessionHeaderCard
+import dev.johnoreilly.confetti.livery.SessionHeaderContract
+import dev.johnoreilly.confetti.livery.SessionSpeaker
+import dev.johnoreilly.confetti.livery.SpeakerHeaderCard
+import dev.johnoreilly.confetti.livery.SpeakerHeaderContract
+import dev.johnoreilly.confetti.livery.SpeakerLink
+import dev.johnoreilly.confetti.livery.SessionContract
+import dev.johnoreilly.confetti.livery.SpeakerCard
+import dev.johnoreilly.confetti.livery.SpeakerContract
+import dev.johnoreilly.confetti.livery.TitleCard
+import dev.johnoreilly.confetti.ui.components.ConferenceComponents
+import dev.johnoreilly.confetti.livery.TrackedNativeComponents
+import dev.johnoreilly.confetti.avatarUrl
+import dev.johnoreilly.confetti.ui.components.SessionCardModel
+import dev.johnoreilly.confetti.ui.components.SessionHeaderModel
+import dev.johnoreilly.confetti.ui.components.SpeakerCardModel
+import dev.johnoreilly.confetti.ui.components.SpeakerHeaderModel
+import dev.johnoreilly.confetti.ui.sessions.detailsTimeString
+import dev.johnoreilly.confetti.ui.SignInDialog
+import dev.johnoreilly.confetti.livery.SlotTracker
+import kotlinx.datetime.LocalDateTime
+import sessionTimeFormat
+
+/*
+ * Confetti's data, copied onto the contracts' data classes (livery/contracts/ContractData.kt).
+ * These mappings are the only place the app's model (Apollo's fragments) meets a design, and the
+ * native composables are handed a SlotTracker so both arms of the sdui experiment report taps
+ * under the same contract action names.
+ */
+
+/** The conference header, from the agenda's state. */
+fun SessionsUiState.Success.toConferenceCard(ticketsUrl: String? = null): ConferenceCard? {
+    val dates = confDates.sorted()
+    val first = dates.firstOrNull() ?: return null
+    val last = dates.last()
+    val dateText = if (first == last) "${first.day} ${first.month.name.take(3)} ${first.year}"
+        else "${first.day}–${last.day} ${last.month.name.take(3)} ${last.year}"
+    return ConferenceCard(name = conferenceName, dates = dateText, live = now.date in dates, ticketsUrl = ticketsUrl)
+}
+
+fun SessionDetails.toSessionCard(now: LocalDateTime?, isBookmarked: Boolean) = SessionCard(
+    title = title,
+    speakers = speakers.joinToString { it.sessionSpeakerDetails.name },
+    room = room?.name,
+    time = "${startsAt.sessionTimeFormat()} – ${endsAt.sessionTimeFormat()}",
+    tag = tags.firstOrNull(),
+    live = now != null && now >= startsAt && now < endsAt,
+    bookmarked = isBookmarked,
+    speakerList = speakers.map { SessionSpeaker(id = it.sessionSpeakerDetails.id, name = it.sessionSpeakerDetails.name) },
+)
+
+/**
+ * A break in the agenda (coffee, registration, the party) as `confetti/break@1`: ☕ for a break,
+ * 🎉 for a party or reception (by its title, as Confetti's own row decides), ⓘ for the rest.
+ */
+fun SessionDetails.toBreakCard(now: LocalDateTime?) = BreakCard(
+    title = title,
+    room = room?.name,
+    time = "${startsAt.sessionTimeFormat()} – ${endsAt.sessionTimeFormat()}",
+    coffee = isBreak(),
+    social = !isBreak() && (title.contains("party", ignoreCase = true) || title.contains("reception", ignoreCase = true)),
+    live = now != null && now >= startsAt && now < endsAt,
+)
+
+/** A speaker's page header: their full photo, and their links under the names Confetti gives them. */
+fun SpeakerDetails.toSpeakerHeaderCard() = SpeakerHeaderCard(
+    name = name,
+    tagline = tagline,
+    photoUrl = avatarUrl(),
+    socials = socials.map { SpeakerLink(label = it.label(), url = it.url) },
+)
+
+/** A link's name as the speaker page shows it: Confetti's spelling of the ones it knows, else theirs. */
+private fun SpeakerDetails.Social.label(): String = when (name.lowercase()) {
+    "github" -> "GitHub"
+    "linkedin" -> "LinkedIn"
+    "twitter" -> "Twitter"
+    "facebook" -> "Facebook"
+    else -> name.ifBlank { "Web" }
+}
+
+fun SessionDetails.toSessionHeaderCard(roomLink: Boolean) = SessionHeaderCard(
+    title = title,
+    time = detailsTimeString(),
+    room = room?.name,
+    roomLink = roomLink,
+)
+
+/**
+ * What a session design can be made for, most specific first: this talk (`session=<id>`), each of
+ * its tags in order (`tag=<name>`: its track, which Confetti keeps as a tag, and its categories),
+ * then its format (`type=keynote`). A card draws the first that the conference's catalog has a
+ * design for, else the series' own session design.
+ */
+fun SessionDetails.designTags(): List<Map<String, String>> =
+    listOf(mapOf("session" to id)) + tags.map { mapOf("tag" to it) } + listOf(mapOf("type" to type))
+
+fun SpeakerDetails.toSpeakerCard() = SpeakerCard(
+    name = name,
+    tagline = listOfNotNull(tagline, company).filter { it.isNotBlank() }.joinToString(" · "),
+    photoUrl = photoUrlThumbnail ?: photoUrl,
+    sessions = when (val n = sessions.size) {
+        0 -> null
+        1 -> "1 session"
+        else -> "$n sessions"
+    },
+)
+
+/**
+ * The conference's Livery designs as [ConferenceComponents]: what `SduiComponents` draws for a
+ * conference in the livery arm. Livery maps the agenda's header, the session and speaker cards,
+ * the session and speaker pages' headers, section headers, the top bar's title and the promotions; everything else is [native]'s. A mapped slot with no template for this conference (or a conference with no
+ * catalog) draws [native] too, reporting its taps as `design_id=native`.
+ */
+class LiveryComponents(
+    private val styling: LiveryStyling,
+    private val native: TrackedNativeComponents,
+) : ConferenceComponents by native {
+    /**
+     * Native's theme in the conference's colours (its catalog's theme pack, see
+     * [LiveryConferenceTheme]), while its catalog is watched for the designs it has.
+     */
+    @Composable
+    override fun ConferenceTheme(conference: String, themeColor: String?, content: @Composable () -> Unit) {
+        val catalog = styling.catalog(conference)
+        catalog?.let { LaunchedEffect(it) { it.watchDesigns() } }
+        LiveryConferenceTheme(catalog, native, conference, themeColor, content)
+    }
+
+    /** Only once the conference's catalog has a header design: the agenda adds no empty item. */
+    override fun hasConferenceHeader(conference: String) =
+        styling.catalog(conference)?.hasDesign(ConferenceContract) == true
+
+    /** The header. The designs draw their tickets button only when there is a ticketsUrl (none in Confetti's data yet). */
+    @Composable
+    override fun ConferenceHeader(state: SessionsUiState.Success) {
+        val card = state.toConferenceCard() ?: return
+        val uriHandler = LocalUriHandler.current
+        ConferenceSlot(
+            styling = styling,
+            conference = state.conference,
+            data = card,
+            actions = mapOf(ConferenceContract.tickets to { args -> args["url"]?.let(uriHandler::openUri) }),
+            // Native draws no header, so without a template there's nothing to see or count.
+            fallback = null,
+        )
+    }
+
+    @Composable
+    override fun SessionCard(card: SessionCardModel) {
+        // A break has a design of its own (confetti/break@1), with Confetti's row where the
+        // conference's catalog has none.
+        if (card.session.isBreak() || card.session.isService()) {
+            return ConferenceSlot(
+                styling = styling,
+                conference = card.conference,
+                data = card.session.toBreakCard(card.now),
+                identity = card.session.id,
+            ) { tracker -> native.SessionCard(card, tracker) }
+        }
+        // Signed out, the star asks first, as Confetti's own row does.
+        var askToSignIn by remember { mutableStateOf(false) }
+        ConferenceSlot(
+            styling = styling,
+            conference = card.conference,
+            data = card.session.toSessionCard(card.now, card.isBookmarked),
+            identity = card.session.id,
+            specific = card.session.designTags(),
+            actions = mapOf(
+                SessionContract.open to { _ -> card.sessionSelected(card.session.id) },
+                SessionContract.bookmark to { _ -> if (card.isLoggedIn) card.toggleBookmark() else askToSignIn = true },
+                // A speaker's name: their page where the screen can open one, else the session's.
+                SessionContract.openSpeaker to { args ->
+                    val id = args["id"]
+                    val open = card.speakerSelected
+                    if (id != null && open != null) open(id) else card.sessionSelected(card.session.id)
+                },
+            ),
+        ) { tracker -> native.SessionCard(card, tracker) }
+        if (askToSignIn) {
+            SignInDialog(onDismissRequest = { askToSignIn = false }, onSignInClicked = card.onNavigateToSignIn)
+        }
+    }
+
+    /** The top bar's title, as the conference's title design draws it; Material's where it has none. */
+    @Composable
+    override fun TopBarTitle(conference: String, title: String) = ConferenceSlot(
+        styling = styling,
+        conference = conference,
+        data = TitleCard(title),
+        identity = title,
+    ) { _ -> native.TopBarTitle(conference, title) }
+
+    @Composable
+    override fun SpeakerCard(card: SpeakerCardModel) = SpeakerCardSlot(
+        styling = styling,
+        conference = card.conference,
+        speaker = card.speaker,
+        onOpen = { card.speakerSelected(card.speaker.id) },
+        fallback = { native.SpeakerCard(card) },
+    )
+
+    /** A speaker page's header; Confetti's own where the conference's catalog has no design for one. */
+    @Composable
+    override fun SpeakerHeader(header: SpeakerHeaderModel) {
+        val speaker = header.speaker
+        ConferenceSlot(
+            styling = styling,
+            conference = header.conference,
+            data = speaker.toSpeakerHeaderCard(),
+            identity = speaker.id,
+            actions = mapOf(
+                SpeakerHeaderContract.openPhoto to { _ -> header.onPhotoClick() },
+                // Only one of this speaker's own links: a document can't send the app elsewhere.
+                SpeakerHeaderContract.openSocial to { args ->
+                    args["url"]?.takeIf { url -> speaker.socials.any { it.url == url } }?.let(header.onSocialLinkClicked)
+                },
+            ),
+        ) { tracker ->
+            native.SpeakerHeader(SpeakerHeaderModel(
+                conference = header.conference,
+                speaker = speaker,
+                onPhotoClick = { tracker.action(SpeakerHeaderContract.openPhoto); header.onPhotoClick() },
+                onSocialLinkClicked = { url ->
+                    tracker.action(SpeakerHeaderContract.openSocial, mapOf("url" to url))
+                    header.onSocialLinkClicked(url)
+                },
+            ))
+        }
+    }
+
+    /** A session page's header; Confetti's own where the conference's catalog has no design for one. */
+    @Composable
+    override fun SessionHeader(header: SessionHeaderModel) {
+        val session = header.session
+        ConferenceSlot(
+            styling = styling,
+            conference = header.conference,
+            data = session.toSessionHeaderCard(roomLink = header.onRoomClick != null),
+            identity = session.id,
+            // A keynote's or a track's header, where the catalog has one, as for its card.
+            specific = session.designTags(),
+            actions = mapOf(SessionHeaderContract.openRoom to { _ -> header.onRoomClick?.invoke() }),
+        ) { tracker ->
+            val onRoomClick = header.onRoomClick
+            native.SessionHeader(SessionHeaderModel(
+                conference = header.conference,
+                session = session,
+                onRoomClick = onRoomClick?.let { { tracker.action(SessionHeaderContract.openRoom); it() } },
+            ))
+        }
+    }
+
+    /** A section header, in the conference's section design; Confetti's own where it has none. */
+    @Composable
+    override fun SectionHeader(conference: String, text: String, icon: ImageVector) = ConferenceSlot(
+        styling = styling,
+        conference = conference,
+        data = SectionCard(text),
+        identity = text,
+    ) { _ -> native.SectionHeader(conference, text, icon) }
+
+    /** Only where the conference's catalog has a rule for [placement]: a screen adds no empty item. */
+    override fun hasPromo(placement: String, conference: String) =
+        styling.catalog(conference)?.hasPlacement(placement) == true
+
+    @Composable
+    override fun Promo(placement: String, conference: String, modifier: Modifier) =
+        PromoSlot(styling, placement, conference, modifier)
+}
+
+/** A speaker, in the conference's speaker design, or [fallback]: the speakers grid's cards. */
+@Composable
+fun SpeakerCardSlot(
+    styling: LiveryStyling,
+    conference: String,
+    speaker: SpeakerDetails,
+    onOpen: () -> Unit = {},
+    fallback: (@Composable (SlotTracker) -> Unit)? = null,
+) {
+    ConferenceSlot(
+        styling = styling,
+        conference = conference,
+        data = speaker.toSpeakerCard(),
+        identity = speaker.id,
+        actions = mapOf(SpeakerContract.open to { _ -> onOpen() }),
+        fallback = fallback,
+    )
+}

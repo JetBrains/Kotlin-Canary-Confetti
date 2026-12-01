@@ -2,7 +2,7 @@
 
 package dev.johnoreilly.confetti
 
-import android.net.Uri
+import dev.johnoreilly.confetti.ui.components.WithConferenceComponents
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.childContext
 import com.arkivanov.decompose.defaultComponentContext
 import com.arkivanov.decompose.handleDeepLink
 import dev.johnoreilly.confetti.account.SignInProcess
+import dev.johnoreilly.confetti.decompose.AppComponent
 import dev.johnoreilly.confetti.decompose.DarkThemeConfig
 import dev.johnoreilly.confetti.decompose.DefaultAppComponent
 import dev.johnoreilly.confetti.decompose.ThemeBrand
@@ -31,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalDecomposeApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
@@ -39,12 +42,13 @@ class MainActivity : ComponentActivity() {
 
         val appComponent =
             handleDeepLink { uri ->
-                val initialConferenceId = uri?.extractConferenceIdOrNull()
-                val rootComponentContext = defaultComponentContext(discardSavedState = initialConferenceId != null)
+                val deepLinkInfo = uri?.extractDeepLinkInfoOrNull()
+                val rootComponentContext = defaultComponentContext(discardSavedState = deepLinkInfo != null)
 
                 val appComponent = DefaultAppComponent(
                     componentContext = rootComponentContext.childContext("app"),
-                    initialConferenceId = initialConferenceId,
+                    initialConferenceId = deepLinkInfo?.conferenceId,
+                    initialSessionId = deepLinkInfo?.sessionId,
                     onSignOut = {
                         lifecycleScope.launch {
                             signInProcess.signOut()
@@ -59,23 +63,14 @@ class MainActivity : ComponentActivity() {
                 appComponent
             } ?: return
 
-        setContent {
-            App(component = appComponent)
+        splashScreen.setKeepOnScreenCondition {
+            appComponent.stack.value.active.instance is AppComponent.Child.Initializing
         }
-    }
 
-    /**
-     * From a deep link like `https://confetti-app.dev/conference/devfeststockholm2023` extracts `devfeststockholm2023`.
-     */
-    private fun Uri.extractConferenceIdOrNull(): String? {
-        if (host != "confetti-app.dev") return null
-        val path = path ?: return null
-        if (path.firstOrNull() != '/') return null
-        val parts = path.substring(1).split('/')
-        if (parts[0] != "conference") return null
-        val conferenceId = parts.getOrNull(1) ?: return null
-        if (!conferenceId.all { it.isLetterOrDigit() }) return null
-        return conferenceId
+        setContent {
+            // The screens draw their conference components with the ones bound in Koin.
+            WithConferenceComponents { App(component = appComponent) }
+        }
     }
 }
 

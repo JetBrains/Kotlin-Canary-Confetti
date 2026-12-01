@@ -26,6 +26,7 @@ import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.PlaceholderState
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwipeToReveal
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TitleCard
@@ -42,8 +43,15 @@ import kotlinx.datetime.toJavaLocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+/**
+ * A session in a list: [conference]'s design where [components] has one (the sduiDebug build's
+ * Livery designs), Confetti's own card otherwise. A placeholder (no session yet) is always
+ * Confetti's, with its shimmer.
+ */
+context(components: WearComponents)
 @Composable
 fun SessionCard(
+    conference: String?,
     session: SessionDetails?,
     sessionSelected: (sessionId: String) -> Unit,
     currentTime: LocalDateTime?,
@@ -57,6 +65,44 @@ fun SessionCard(
         }
     },
     placeholderState: PlaceholderState = rememberPlaceholderState(false),
+    transformation: SurfaceTransformation? = null,
+) {
+    val native = @Composable {
+        NativeSessionCard(
+            session, sessionSelected, currentTime, isBookmarked, addBookmark, removeBookmark,
+            modifier, timeDisplay, placeholderState, transformation,
+        )
+    }
+    if (session == null || conference == null || session.isBreak()) return native()
+    components.SessionCard(
+        conference = conference,
+        session = session,
+        currentTime = currentTime,
+        isBookmarked = isBookmarked,
+        onOpen = { sessionSelected(session.id) },
+        onToggleBookmark = if (addBookmark != null && removeBookmark != null) {
+            { if (isBookmarked) removeBookmark(session.id) else addBookmark(session.id) }
+        } else {
+            null
+        },
+        modifier = modifier,
+        native = native,
+    )
+}
+
+/** Confetti's own session card: a title card, swiped to reveal the bookmark. */
+@Composable
+private fun NativeSessionCard(
+    session: SessionDetails?,
+    sessionSelected: (sessionId: String) -> Unit,
+    currentTime: LocalDateTime?,
+    isBookmarked: Boolean,
+    addBookmark: ((sessionId: String) -> Unit)?,
+    removeBookmark: ((sessionId: String) -> Unit)?,
+    modifier: Modifier,
+    timeDisplay: @Composable () -> Unit,
+    placeholderState: PlaceholderState,
+    transformation: SurfaceTransformation?,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val revealState = rememberRevealState()
@@ -70,7 +116,8 @@ fun SessionCard(
                 sessionSelected = sessionSelected,
                 session = session,
                 placeholderState = placeholderState,
-                timeDisplay = timeDisplay
+                timeDisplay = timeDisplay,
+                transformation = transformation,
             )
         }
 
@@ -114,12 +161,14 @@ private fun SessionCardContent(
     sessionSelected: (sessionId: String) -> Unit,
     session: SessionDetails?,
     placeholderState: PlaceholderState,
-    timeDisplay: @Composable () -> Unit
+    timeDisplay: @Composable () -> Unit,
+    transformation: SurfaceTransformation? = null,
 ) {
     TitleCard(
         modifier = modifier
             .fillMaxWidth()
             .placeholderShimmer(placeholderState),
+        transformation = transformation,
         onClick = {
             if (session != null) {
                 sessionSelected(session.id)
@@ -128,6 +177,10 @@ private fun SessionCardContent(
         title = {
             Text(
                 text = session?.title.orEmpty(),
+                // TitleCard's slot already applies titleMedium; we don't override it.
+                // Claiming onSurface explicitly just keeps the hierarchy consistent
+                // with the `onSurfaceVariant` secondary lines below.
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -139,9 +192,10 @@ private fun SessionCardContent(
         if (session?.speakers?.isNotEmpty() ?: true) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    session?.speakers.orEmpty().joinToString(", ") { it.speakerDetails.name },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Light,
+                    session?.speakers.orEmpty().joinToString(", ") { it.sessionSpeakerDetails.name },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier

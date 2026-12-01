@@ -50,14 +50,18 @@ class DataStore {
         }
 
 
-    private fun readBookmarksEntity(uid: String, conference: String): Entity? {
-        val key = keyFactory.addAncestor(PathElement.of(KIND_USER, uid))
+    private fun bookmarksKey(uid: String, conference: String): Key =
+        keyFactory.addAncestor(PathElement.of(KIND_USER, uid))
             .setKind(KIND_BOOKMARKS)
             .newKey(conference)
+
+    private fun readBookmarksEntity(uid: String, conference: String): Entity? {
+        val key = bookmarksKey(uid, conference)
 
         return try {
             datastore.get(key)
         } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] readBookmarksEntity threw for uid=$uid conference=$conference key=$key: ${e.stackTraceToString()}")
             null
         }
     }
@@ -66,44 +70,51 @@ class DataStore {
         return readBookmarksEntity(uid, conference)?.names.orEmpty()
     }
 
+    // addBookmark/removeBookmark read the user's bookmarks entity inside the transaction, not
+    // before it: concurrent changes (e.g. an assistant bookmarking several sessions at once via
+    // AppFunctions) then conflict and are retried by runInTransaction, instead of each writing
+    // back its own stale copy and the last write dropping the others.
     fun addBookmark(uid: String, conference: String, sessionId: String): Set<String> {
-        var entityBuilder: Entity.Builder? = readBookmarksEntity(uid, conference)?.let {
-            Entity.newBuilder(it)
-        }
-        if (entityBuilder == null) {
-            val key = keyFactory.addAncestor(PathElement.of(KIND_USER, uid))
-                .setKind(KIND_BOOKMARKS)
-                .newKey(conference)
-
-            entityBuilder = Entity.newBuilder(key)!!
-        }
-        entityBuilder.set(sessionId, BooleanValue.of(true))
-        val newEntity = entityBuilder.build()
-        datastore.runInTransaction {
-            it.put(newEntity)
+        println("[BOOKMARK_DEBUG] addBookmark start uid=$uid conference=$conference sessionId=$sessionId")
+        val key = bookmarksKey(uid, conference)
+        val newEntity = try {
+            datastore.runInTransaction { txn ->
+                val builder = txn.get(key)?.let { Entity.newBuilder(it) } ?: Entity.newBuilder(key)
+                builder.set(sessionId, BooleanValue.of(true)).build().also { txn.put(it) }
+            }
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] addBookmark transaction FAILED uid=$uid conference=$conference sessionId=$sessionId: ${e.stackTraceToString()}")
+            throw e
         }
 
+        println("[BOOKMARK_DEBUG] addBookmark SUCCESS uid=$uid conference=$conference sessionId=$sessionId names=${newEntity.names}")
         return newEntity.names
     }
 
     fun removeBookmark(uid: String, conference: String, sessionId: String): Set<String> {
-        val entity = readBookmarksEntity(uid, conference)
+        println("[BOOKMARK_DEBUG] removeBookmark start uid=$uid conference=$conference sessionId=$sessionId")
+        val key = bookmarksKey(uid, conference)
+        val newEntity = try {
+            datastore.runInTransaction { txn ->
+                val entity = txn.get(key)
+                when {
+                    entity == null -> {
+                        println("[BOOKMARK_DEBUG] removeBookmark no existing entity for uid=$uid conference=$conference")
+                        null
+                    }
+                    !entity.contains(sessionId) -> {
+                        println("[BOOKMARK_DEBUG] removeBookmark entity does not contain sessionId=$sessionId (existing names=${entity.names})")
+                        null
+                    }
+                    else -> Entity.newBuilder(entity).remove(sessionId).build().also { txn.put(it) }
+                }
+            }
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] removeBookmark transaction FAILED uid=$uid conference=$conference sessionId=$sessionId: ${e.stackTraceToString()}")
+            throw e
+        } ?: return emptySet()
 
-        if (entity == null) {
-            return emptySet()
-        }
-
-        if (!entity.contains(sessionId)) {
-            return emptySet()
-        }
-
-        val newEntity = Entity.newBuilder(entity)
-            .remove(sessionId)
-            .build()
-        datastore.runInTransaction {
-            it.put(newEntity)
-        }
-
+        println("[BOOKMARK_DEBUG] removeBookmark SUCCESS uid=$uid conference=$conference sessionId=$sessionId names=${newEntity.names}")
         return newEntity.names
     }
 
@@ -311,6 +322,16 @@ class DataStore {
     }
 
 
+    fun deleteConfig(conf: String) {
+        log("deleteConfig")
+        datastore.delete(
+            keyFactory
+                .setKind(KIND_CONFIG)
+                .addAncestor(PathElement.of(KIND_CONF, conf))
+                .newKey(THE_CONFIG)
+        )
+    }
+
     fun readConfigs(orderBy: DOrderBy): List<DConfig> {
         log("readConfig")
         val query: EntityQuery? = Query.newEntityQueryBuilder()
@@ -406,7 +427,8 @@ class DataStore {
             speakers = getList<StringValue>("speakers").map { it.get() },
             links = getListOrNull<StringValue>("links").orEmpty().map {
                 Json.parseToJsonElement(it.get()).toAny().asMap.toLink()
-            }
+            },
+            recordingUrl = getStringOrNull("recordingUrl"),
         )
     }
 
@@ -431,6 +453,7 @@ class DataStore {
                 "links",
                 links.map { it.toMap().toJsonElement().toString() }.toValue(excludeFromIndex = true)
             )
+            .set("recordingUrl", recordingUrl.toValue(excludeFromIndex = true))
             .build()
     }
 
@@ -542,7 +565,11 @@ class DataStore {
             .set("name", name.toValue())
             .set("timeZone", timeZone.toValue())
             .set("days", days.map { it.toString() }.toValue())
-            .set("themeColor", themeColor)
+            .set("themeColor", themeColor.toValue())
+            .set(
+                "tracks",
+                tracks.map { it.toMap().toJsonElement().toString() }.toValue()
+            )
             .build()
     }
 
@@ -552,7 +579,24 @@ class DataStore {
             name = getStringOrNull("name") ?: "",
             timeZone = getString("timeZone"),
             days = getList<StringValue>("days").map { LocalDate.parse(it.get()) },
-            themeColor = getStringOrNull("themeColor")
+            themeColor = getStringOrNull("themeColor"),
+            tracks = getListOrNull<StringValue>("tracks").orEmpty().map {
+                Json.parseToJsonElement(it.get()).toAny().asMap.toTrack()
+            }
+        )
+    }
+
+    private fun DTrack.toMap(): Map<String, Any?> {
+        return mapOf(
+            "name" to name,
+            "color" to color,
+        )
+    }
+
+    private fun Map<String, Any?>.toTrack(): DTrack {
+        return DTrack(
+            name = get("name").asString,
+            color = get("color")?.asString,
         )
     }
 

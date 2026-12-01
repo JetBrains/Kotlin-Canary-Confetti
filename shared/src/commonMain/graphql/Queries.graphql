@@ -21,6 +21,10 @@ query GetConferenceData($first: Int! = 1000, $after: String = null) {
         timezone
         days
         themeColor
+        tracks {
+            name
+            color
+        }
     }
     venues {
         id
@@ -103,6 +107,17 @@ query GetVenue {
     }
 }
 
+fragment SessionSpeakerDetails on Speaker {
+    id
+    name
+    photoUrl
+    photoUrlThumbnail
+    tagline
+    company
+    companyLogoUrl
+    city
+}
+
 fragment SessionDetails on Session {
     id
     title
@@ -112,12 +127,13 @@ fragment SessionDetails on Session {
     sessionDescription: description
     language
     speakers {
-        ...SpeakerDetails
+        ...SessionSpeakerDetails
     }
     room {
         name
     }
     tags
+    recordingUrl
 }
 
 fragment SpeakerDetails on Speaker {

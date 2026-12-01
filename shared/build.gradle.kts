@@ -25,6 +25,7 @@ kotlin {
                 outputFileName = "confetti.js"
             }
         }
+        binaries.executable()
     }
 
     js {
@@ -34,21 +35,18 @@ kotlin {
                 outputFileName = "confetti.js"
             }
         }
+        binaries.executable()
     }
 
     android {
         namespace = "dev.johnoreilly.confetti.shared"
-        compileSdk {
-            version = release(AndroidSdk.compile) { minorApiLevel = AndroidSdk.compileMinor }
-        }
+        compileSdk = AndroidSdk.compile
         minSdk = AndroidSdk.min
-        androidResources {
-            enable = true
-        }
+        androidResources { enable = true }
     }
-
     jvm()
 
+    // iosX64 (Intel simulator) dropped: Compose Multiplatform 1.11+ and Coil 3.5+ no longer publish it
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -77,6 +75,12 @@ kotlin {
         @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
         commonMain {
             dependencies {
+                implementation(project.dependencies.platform(libs.coil3.bom))
+                api(project.dependencies.platform(libs.koin.bom))
+                implementation(project.dependencies.platform(libs.kotlinx.coroutines.bom))
+                implementation(project.dependencies.platform(libs.kotlinx.serialization.bom))
+                implementation(project.dependencies.platform(libs.ktor.bom))
+
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization)
                 implementation(libs.atomicfu)
@@ -103,16 +107,29 @@ kotlin {
 //                implementation(compose.material3)
                 implementation(libs.cmposeMaterial3)
                 implementation(compose.materialIconsExtended)
+                // CMP `@Preview` annotation that compiles across all targets
+                // (Android, JVM, iOS, wasmJs). The plugin discovers the JetBrains
+                // FQN `org.jetbrains.compose.ui.tooling.preview.Preview`.
+                implementation(compose.components.uiToolingPreview)
                 api(compose.components.resources)
                 implementation(libs.coil3.compose)
                 implementation(libs.coil3.network.ktor)
                 api(libs.materialkolor)
                 api(libs.compose.window.size)
                 implementation(libs.lifecyle.runtime)
-                api("com.mikepenz:multiplatform-markdown-renderer-m3:0.35.0")
-                implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.1")
+                implementation(libs.haze)
+                implementation(libs.haze.blur)
+                api("com.mikepenz:multiplatform-markdown-renderer-m3:0.46.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.9.2")
 
-                api(libs.generativeai)
+                implementation(libs.koog.agents)
+                implementation(libs.koog.prompt.executor.llms.all)
+                implementation(libs.koog.prompt.executor.google.client)
+                implementation(libs.koog.http.client.ktor)
+                implementation(libs.koog.embeddings.base)
+                implementation(libs.koog.rag.base)
+                implementation(libs.koog.rag.vector)
+                implementation(libs.okio)
 
                 api(libs.doistx.normalize)
             }
@@ -139,10 +156,12 @@ kotlin {
         }
 
         androidMain {
+            // explicit: the hierarchy template's withAndroidTarget() doesn't match
+            // the android target created by the AGP KMP library plugin
             dependsOn(mobileMain)
-
             dependencies {
-                implementation(project.dependencies.platform(libs.firebase.bom))
+                api(project.dependencies.platform(libs.coil.bom))
+
                 api(projects.proto)
                 api(libs.androidx.lifecycle.viewmodel.ktx)
                 implementation(libs.okhttp)
@@ -167,11 +186,19 @@ kotlin {
                 api(libs.androidx.datastore.preferences)
                 api(libs.multiplatform.settings.datastore)
                 implementation(libs.googleid)
+
+                // api so the BOM's version constraints reach consumers of shared
+                // (gitlive firebase-auth declares versionless Firebase dependencies)
+                api(project.dependencies.platform(libs.firebase.bom))
+                // The AGP 9 KMP library plugin has a single variant, so the debug server
+                // is always included (registration is a no-op unless tooling connects)
+                implementation(libs.apollo.debug.server)
             }
         }
 
         jvmMain {
             dependencies {
+                implementation(libs.ktor.client.java)
                 // hack to allow use of MainScope() in shared code used by JVM console app
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.okhttp)
@@ -181,18 +208,30 @@ kotlin {
             }
         }
 
-        val webMain by getting {
+        jvmTest {
             dependencies {
+                // Skia's native runtime, for the tests that decode and render preview images.
+                implementation(compose.desktop.currentOs)
             }
         }
 
-        val jsMain by getting {
+        val webMain by getting {
             dependencies {
+                implementation(libs.ktor.client.js)
             }
         }
 
         val wasmJsMain by getting {
             dependencies {
+                // coil3-network-ktor needs an explicit HttpClientEngine per platform; without
+                // this, Coil's remote image fetches (e.g. speaker photos) silently fail on web.
+                implementation(libs.ktor.client.js)
+            }
+        }
+
+        val jsMain by getting {
+            dependencies {
+                implementation(libs.ktor.client.js)
             }
         }
     }
@@ -209,16 +248,21 @@ apollo {
         generateDataBuilders.set(true)
         generateFragmentImplementations.set(true)
         generateSchema.set(true)
+        // Apollo 5 emits data builders to the test source set by default;
+        // ConfettiRepository uses them in main (optimistic mutation responses)
+        dataBuildersOutputDirConnection {
+            connectToKotlinSourceSet("commonMain")
+        }
         mapScalar(
             "LocalDateTime",
             "kotlinx.datetime.LocalDateTime",
-            "com.apollographql.apollo.adapter.KotlinxLocalDateTimeAdapter"
+            "com.apollographql.adapter.datetime.KotlinxLocalDateTimeAdapter"
         )
 
         mapScalar(
             "LocalDate",
             "kotlinx.datetime.LocalDate",
-            "com.apollographql.apollo.adapter.KotlinxLocalDateAdapter"
+            "com.apollographql.adapter.datetime.KotlinxLocalDateAdapter"
         )
 
         introspection {
@@ -235,13 +279,9 @@ apollo {
         }
 
         plugin(libs.apollo.normalized.cache.compiler.plugin.get()) {
-            argument("packageName", packageName.get())
+            argument("com.apollographql.cache.packageName", packageName.get())
         }
     }
-}
-
-dependencies {
-    coreLibraryDesugaring(libs.desugar)
 }
 
 val autoVersion = project.property(
@@ -260,13 +300,11 @@ kmmbridge {
     spm()
 }
 
-addGithubPackagesRepository()
-
 kotlin.sourceSets.all {
     languageSettings.optIn("kotlin.experimental.ExperimentalObjCName")
 }
 
-tasks.register("runJvmMain", JavaExec::class) {
+tasks.create("runJvmMain", JavaExec::class.java) {
     val jars = files().apply {
         from(configurations.getByName("jvmRuntimeClasspath"))
         from(tasks.named("jvmJar"))
@@ -292,6 +330,11 @@ buildkonfig {
             FieldSpec.Type.STRING,
             "GEMINI_API_KEY",
             localProperties["gemini_api_key"]?.toString() ?: ""
+        )
+        buildConfigField(
+            FieldSpec.Type.STRING,
+            "VERSION_NAME",
+            autoVersion
         )
     }
 

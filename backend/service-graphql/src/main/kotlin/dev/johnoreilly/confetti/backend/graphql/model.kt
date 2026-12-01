@@ -1,17 +1,20 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.backend.graphql
 
 import com.apollographql.apollo.api.ExecutionContext
+import kotlin.time.ExperimentalTime
 import com.apollographql.apollo.ast.GQLStringValue
 import com.apollographql.apollo.ast.GQLValue
 import com.apollographql.apollo.execution.Coercing
 import com.apollographql.apollo.execution.ExternalValue
-import com.apollographql.execution.annotation.*
+import galak.annotation.*
 import com.google.firebase.auth.FirebaseAuth
 import dev.johnoreilly.confetti.backend.*
 import dev.johnoreilly.confetti.backend.datastore.DDirection
 import dev.johnoreilly.confetti.backend.datastore.DOrderBy
 import dev.johnoreilly.confetti.backend.datastore.DataStore
-import kotlinx.datetime.Instant as KotlinxInstant
+import kotlin.time.Instant as KotlinxInstant
 import kotlinx.datetime.LocalDate as KotlinxLocalDate
 import kotlinx.datetime.LocalDateTime as KotlinxLocalDateTime
 
@@ -77,11 +80,23 @@ object LocalDateTimeCoercing : Coercing<LocalDateTime> {
 @GraphQLName("Mutation")
 class RootMutation {
     fun addBookmark(dfe: ExecutionContext, sessionId: String): Bookmarks {
-        return Bookmarks(dfe.source().addBookmark(sessionId).toList())
+        println("[BOOKMARK_DEBUG] RootMutation.addBookmark resolver invoked sessionId=$sessionId uid=${dfe.uid()}")
+        return try {
+            Bookmarks(dfe.source().addBookmark(sessionId).toList())
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] RootMutation.addBookmark resolver threw sessionId=$sessionId uid=${dfe.uid()}: ${e.stackTraceToString()}")
+            throw e
+        }
     }
 
     fun removeBookmark(dfe: ExecutionContext, sessionId: String): Bookmarks {
-        return Bookmarks(dfe.source().removeBookmark(sessionId).toList())
+        println("[BOOKMARK_DEBUG] RootMutation.removeBookmark resolver invoked sessionId=$sessionId uid=${dfe.uid()}")
+        return try {
+            Bookmarks(dfe.source().removeBookmark(sessionId).toList())
+        } catch (e: Exception) {
+            println("[BOOKMARK_DEBUG] RootMutation.removeBookmark resolver threw sessionId=$sessionId uid=${dfe.uid()}: ${e.stackTraceToString()}")
+            throw e
+        }
     }
 
     /**
@@ -312,7 +327,8 @@ data class Session(
      * One of "break", "lunch", "party", "keynote", "talk" or any other conference-specific format.
      */
     val type: String,
-    val links: List<Link>
+    val links: List<Link>,
+    val recordingUrl: String?,
 ) {
     fun speakers(dfe: ExecutionContext): List<Speaker> {
         return dfe.source().speakers(speakerIds.toList())
@@ -439,5 +455,11 @@ data class Conference(
     val name: String,
     val timezone: String,
     val days: List<LocalDate>,
-    val themeColor: String? = null
+    val themeColor: String? = null,
+    val tracks: List<Track> = emptyList()
+)
+
+data class Track(
+    val name: String,
+    val color: String? = null,
 )

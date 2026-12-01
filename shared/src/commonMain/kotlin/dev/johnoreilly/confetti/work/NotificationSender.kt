@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package dev.johnoreilly.confetti.work
 
 import dev.johnoreilly.confetti.fragment.SessionDetails
@@ -36,6 +38,13 @@ interface NotificationSender {
         ): Boolean {
             return session.startsAt > now
         }
+    }
+
+    data object AllBookmarked: Selector {
+        override fun matches(
+            now: LocalDateTime,
+            session: SessionDetails
+        ): Boolean = true
     }
 
     suspend fun sendNotification(selector: Selector = Today())

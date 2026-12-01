@@ -29,10 +29,6 @@ kotlin {
             }
         }
         binaries.executable()
-
-        tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
-            from(project(projects.shared.path).file("src/commonMain/composeResources"))
-        }
     }
 
     js {
@@ -42,10 +38,6 @@ kotlin {
             }
         }
         binaries.executable()
-
-        tasks.named<ProcessResources>(compilations["main"].processResourcesTaskName) {
-            from(project(projects.shared.path).file("src/commonMain/composeResources"))
-        }
     }
 
     sourceSets {
@@ -66,5 +58,18 @@ kotlin {
                 if (webA11yEager) kotlin.srcDir("src/a11yNew/kotlin") else kotlin.srcDir("src/a11yOld/kotlin")
             }
         }
+    }
+}
+
+dependencies {
+    // haze (blur effect, used by :shared) pulls cache4k 0.13.0 -> stately-*-wasm 2.0.6, whose
+    // legacy "-wasm" artifacts depend on kotlin-stdlib-wasm:1.9.10. That collides with the
+    // project's kotlin-stdlib-wasm-js and fails wasmJs linking with a duplicate klib error.
+    // Newer cache4k/stately publish a proper wasmJs variant with no such legacy artifact.
+    constraints {
+        add("wasmJsRuntimeClasspath", libs.cache4k)
+        add("wasmJsRuntimeClasspath", libs.stately.common)
+        add("wasmJsRuntimeClasspath", libs.stately.isolate)
+        add("wasmJsRuntimeClasspath", libs.stately.iso.collections)
     }
 }

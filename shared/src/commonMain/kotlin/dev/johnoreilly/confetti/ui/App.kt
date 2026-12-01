@@ -1,21 +1,34 @@
 package dev.johnoreilly.confetti.ui
 
+import dev.johnoreilly.confetti.ui.components.ConferenceComponents
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Assistant
 import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,27 +42,36 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.WindowSizeClass.Companion.calculateFromSize
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.testTag
 import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.experimental.stack.ChildStack
 import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.fade
+import com.arkivanov.decompose.extensions.compose.stack.animation.plus
+import com.arkivanov.decompose.extensions.compose.stack.animation.scale
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import confetti.shared.generated.resources.Res
+import confetti.shared.generated.resources.agent_assistant
 import confetti.shared.generated.resources.bookmarks
 import confetti.shared.generated.resources.schedule
 import confetti.shared.generated.resources.speakers
-import confetti.shared.generated.resources.venue
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.johnoreilly.confetti.decompose.AppComponent
 import dev.johnoreilly.confetti.decompose.ConferenceComponent
 import dev.johnoreilly.confetti.decompose.DefaultAppComponent
@@ -63,24 +85,32 @@ import dev.johnoreilly.confetti.ui.settings.SettingsUI
 import dev.johnoreilly.confetti.ui.speakers.SpeakerDetailsUI
 import dev.johnoreilly.confetti.ui.speakers.SpeakersUI
 import dev.johnoreilly.confetti.ui.venue.VenueUI
+import dev.johnoreilly.confetti.utils.currentWindowSizeClass
 import dev.johnoreilly.confetti.utils.isExpanded
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
+context(components: ConferenceComponents)
 fun App(component: DefaultAppComponent) {
-    Children(stack = component.stack) {
+    Children(
+        stack = component.stack,
+        animation = stackAnimation(animator = fade() + scale())
+    ) {
         when (val child = it.instance) {
-            is AppComponent.Child.Loading -> LoadingView()
+            is AppComponent.Child.Initializing -> LoadingView()
+            is AppComponent.Child.Onboarding -> OnboardingUI(child.component)
             is AppComponent.Child.Conferences -> ConferenceListView(child.component)
             is AppComponent.Child.Conference -> ConferenceView(child.component)
         }
     }
 }
 
-@OptIn(ExperimentalDecomposeApi::class)
+@OptIn(ExperimentalDecomposeApi::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
+context(components: ConferenceComponents)
 fun ConferenceView(component: ConferenceComponent) {
-    ConferenceMaterialTheme(component.conferenceThemeColor) {
+    val windowSizeClass = currentWindowSizeClass()
+    components.ConferenceTheme(component.conference, component.conferenceThemeColor) {
         ChildStack(
             stack = component.stack,
             animation = predictiveBackAnimation(
@@ -92,10 +122,36 @@ fun ConferenceView(component: ConferenceComponent) {
                 is ConferenceComponent.Child.Home -> HomeView(child.component)
                 is ConferenceComponent.Child.SessionDetails -> SessionDetailsUI(child.component)
                 is ConferenceComponent.Child.SpeakerDetails -> SpeakerDetailsUI(child.component)
+                is ConferenceComponent.Child.Venue ->
+                    VenueUI(
+                        component = child.component,
+                        windowSizeClass = windowSizeClass,
+                        topBarNavigationIcon = {
+                            IconButton(onClick = component::onBackClicked) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                        }
+                    )
+
                 is ConferenceComponent.Child.Settings -> {
                     child.component?.let { childComponent ->
                         SettingsUI(childComponent, component::onBackClicked)
                     }
+                }
+
+                is ConferenceComponent.Child.Agent -> {
+                    ConferenceAgentView(
+                        component = child.component,
+                        onCloseClick = component::onBackClicked
+                    )
+                }
+
+                is ConferenceComponent.Child.Search -> {
+                    SearchUI(
+                        component = child.component,
+                        windowSizeClass = currentWindowSizeClass(),
+                        onBackClick = component::onBackClicked,
+                    )
                 }
             }
         }
@@ -105,85 +161,105 @@ fun ConferenceView(component: ConferenceComponent) {
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
+context(components: ConferenceComponents)
 fun HomeView(component: HomeComponent) {
-    val windowSizeClass = with(LocalDensity.current) {
-        LocalWindowInfo.current.containerSize.run { calculateFromSize(DpSize(width.toDp(), height.toDp())) }
-    }
+    val windowSizeClass = currentWindowSizeClass()
     val shouldShowNavRail = windowSizeClass.isExpanded
     val snackbarHostState = remember { SnackbarHostState() }
+    val hazeState = remember { HazeState() }
 
-    Row {
-        if (shouldShowNavRail) {
-            NavigationRail(component)
-        }
-
-        val topBarNavigationIcon = @Composable {
-            AccountIcon(
-                onSwitchConference = component::onSwitchConferenceClicked,
-                onGetRecommendations = component::onGetRecommendationsClicked,
-                onSignIn = component::onSignInClicked,
-                onSignOut = component::onSignOutClicked,
-                onShowSettings = component::onShowSettingsClicked,
-                info = component.user?.let { user ->
-                    AccountInfo(photoUrl = user.photoUrl)
-                },
-                installOnWear = {}, // FIXME: handle
-                //wearSettingsUiState = wearUiState,
-                showRecommendationsOption = component.isGeminiEnabled()
-            )
-        }
-
-        val topBarActions: @Composable RowScope.() -> Unit = {
-            IconButton(onClick = { component.onSearchClicked() }) {
-                Icon(Icons.Outlined.Search, contentDescription = "search")
+    CompositionLocalProvider(LocalHazeState provides hazeState) {
+        Row {
+            if (shouldShowNavRail) {
+                NavigationRail(component)
             }
-        }
 
-        Scaffold(
-            bottomBar = { if (!shouldShowNavRail) BottomBar(component) },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            contentWindowInsets = WindowInsets(0.dp)
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .testTag("HomePage")
-            ) {
+            val agentEnabled by produceState(initialValue = false) {
+                value = component.isAgentEnabled()
+            }
 
-                Children(stack = component.stack) {
-                    when (val child = it.instance) {
-                        is HomeComponent.Child.Sessions ->
-                            SessionsUI(
-                                component = child.component,
-                                windowSizeClass = windowSizeClass,
-                                topBarNavigationIcon = topBarNavigationIcon,
-                                topBarActions = topBarActions,
-                                snackbarHostState = snackbarHostState
-                            )
-
-                        is HomeComponent.Child.Speakers -> SpeakersUI(child.component)
-                        is HomeComponent.Child.Bookmarks ->
-                            BookmarksUI(
-                                component = child.component,
-                                windowSizeClass = windowSizeClass,
-                                topBarNavigationIcon = topBarNavigationIcon,
-                                topBarActions = topBarActions,
-                            )
-
-                        is HomeComponent.Child.Venue -> VenueUI(child.component)
-
-                        is HomeComponent.Child.Search ->
-                            SearchUI(
-                                component = child.component,
-                                windowSizeClass = windowSizeClass,
-                                topBarNavigationIcon = topBarNavigationIcon,
-                                topBarActions = topBarActions,
-                            )
-
-                        is HomeComponent.Child.Recommendations -> GeminiQueryView(child.component)
+            val topBarNavigationIcon: @Composable () -> Unit = {
+                if (agentEnabled) {
+                    IconButton(onClick = component::onAgentClicked) {
+                        Icon(
+                            imageVector = Icons.Filled.Assistant,
+                            contentDescription = stringResource(Res.string.agent_assistant),
+                        )
                     }
                 }
+            }
 
+            val topBarActions: @Composable RowScope.() -> Unit = {
+                IconButton(onClick = { component.onSearchClicked() }) {
+                    Icon(Icons.Outlined.Search, contentDescription = "search")
+                }
+            }
+
+            Scaffold(
+                bottomBar = {
+                    if (!shouldShowNavRail) {
+                        HazeBottomBar(hazeState = hazeState) {
+                            BottomBarItems(component)
+                        }
+                    }
+                },
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                contentWindowInsets = WindowInsets(0.dp)
+            ) { innerPadding ->
+                val navigationBarsPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val bottomPadding = if (!shouldShowNavRail) {
+                    innerPadding.calculateBottomPadding()
+                } else {
+                    navigationBarsPadding
+                }
+                CompositionLocalProvider(
+                    LocalBottomNavigationPadding provides bottomPadding
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("HomePage")
+                    ) {
+
+                        Children(stack = component.stack) {
+                            when (val child = it.instance) {
+                                is HomeComponent.Child.Sessions ->
+                                    SessionsUI(
+                                        component = child.component,
+                                        windowSizeClass = windowSizeClass,
+                                        topBarNavigationIcon = topBarNavigationIcon,
+                                        topBarActions = topBarActions,
+                                        snackbarHostState = snackbarHostState
+                                    )
+
+                                is HomeComponent.Child.Speakers ->
+                                    SpeakersUI(
+                                        component = child.component,
+                                        windowSizeClass = windowSizeClass,
+                                        topBarNavigationIcon = topBarNavigationIcon,
+                                        topBarActions = topBarActions,
+                                    )
+
+                                is HomeComponent.Child.Bookmarks ->
+                                    BookmarksUI(
+                                        component = child.component,
+                                        windowSizeClass = windowSizeClass,
+                                        topBarNavigationIcon = topBarNavigationIcon,
+                                        topBarActions = topBarActions,
+                                    )
+
+                                is HomeComponent.Child.Account ->
+                                    dev.johnoreilly.confetti.ui.account.AccountUI(
+                                        component = child.component,
+                                        windowSizeClass = windowSizeClass,
+                                        topBarNavigationIcon = topBarNavigationIcon,
+                                        topBarActions = topBarActions,
+                                    )
+                            }
+                        }
+
+                    }
+                }
             }
         }
     }
@@ -196,16 +272,35 @@ private fun NavigationRail(component: HomeComponent) {
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
-        NavigationButtons(component = component) { isSelected, selectedIcon, unselectedIcon, text, onClick ->
+        NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick ->
+            val scale by animateFloatAsState(
+                targetValue = if (isSelected) 1.12f else 1.0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "NavRailItemScale"
+            )
             NavigationRailItem(
                 selected = isSelected,
                 onClick = onClick,
                 icon = {
-                    Icon(
-                        imageVector = if (isSelected) selectedIcon else unselectedIcon,
-                        contentDescription = text
-                    )
+                    Box(modifier = Modifier.scale(scale)) {
+                        BadgedBox(
+                            badge = {
+                                if (badgeCount > 0) {
+                                    Badge {
+                                        val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                        Text(badgeText)
+                                    }
+                                }
+                            }
+                        ) {
+                            icon()
+                        }
+                    }
                 },
+                label = { Text(text) },
             )
         }
     }
@@ -213,27 +308,59 @@ private fun NavigationRail(component: HomeComponent) {
 
 
 @Composable
-private fun BottomBar(component: HomeComponent) {
-    Column {
-        HorizontalDivider()
-        NavigationBar(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            tonalElevation = 0.dp,
-        ) {
-            NavigationButtons(component = component) { isSelected, selectedIcon, unselectedIcon, text, onClick ->
-                NavigationBarItem(
-                    selected = isSelected,
-                    onClick = onClick,
-                    icon = {
-                        Icon(
-                            imageVector = if (isSelected) selectedIcon else unselectedIcon,
-                            contentDescription = text,
-                        )
-                    },
-                    label = { Text(text) },
-                )
-            }
-        }
+fun HazeBottomBar(
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    NavigationBar(
+        modifier = modifier.hazeBlur(
+            input = HazeInput.Sources(hazeState),
+            style = rememberHazeBlurStyle(
+                background = MaterialTheme.colorScheme.surface,
+                tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                radius = 25.dp,
+            )
+        ),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        tonalElevation = 0.dp,
+        containerColor = Color.Transparent,
+        content = content,
+    )
+}
+
+@Composable
+private fun RowScope.BottomBarItems(component: HomeComponent) {
+    NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick ->
+        val scale by animateFloatAsState(
+            targetValue = if (isSelected) 1.12f else 1.0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "NavItemScale"
+        )
+        NavigationBarItem(
+            selected = isSelected,
+            onClick = onClick,
+            icon = {
+                Box(modifier = Modifier.scale(scale)) {
+                    BadgedBox(
+                        badge = {
+                            if (badgeCount > 0) {
+                                Badge {
+                                    val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                    Text(badgeText)
+                                }
+                            }
+                        }
+                    ) {
+                        icon()
+                    }
+                }
+            },
+            label = { Text(text) },
+        )
     }
 }
 
@@ -243,52 +370,78 @@ private fun <T> T.NavigationButtons(
     component: HomeComponent,
     content: @Composable T.(
         isSelected: Boolean,
-        selectedIcon: ImageVector,
-        unselectedIcon: ImageVector,
+        icon: @Composable () -> Unit,
         text: String,
+        badgeCount: Int,
         onClick: () -> Unit,
     ) -> Unit,
 ) {
     val stack by component.stack.subscribeAsState()
     val activeChild = stack.active.instance
+    val upcomingBookmarksCount by component.upcomingBookmarksCount.collectAsStateWithLifecycle(initialValue = 0)
 
     content(
         activeChild is HomeComponent.Child.Sessions,
-        Icons.Filled.Home,
-        Icons.Outlined.Home,
+        {
+            Icon(
+                imageVector = if (activeChild is HomeComponent.Child.Sessions) Icons.Filled.CalendarToday else Icons.Outlined.CalendarToday,
+                contentDescription = stringResource(Res.string.schedule),
+            )
+        },
         stringResource(Res.string.schedule),
+        0,
         component::onSessionsTabClicked,
     )
 
     content(
         activeChild is HomeComponent.Child.Speakers,
-        Icons.Filled.Person,
-        Icons.Outlined.Person,
+        {
+            Icon(
+                imageVector = if (activeChild is HomeComponent.Child.Speakers) Icons.Filled.People else Icons.Outlined.People,
+                contentDescription = stringResource(Res.string.speakers),
+            )
+        },
         stringResource(Res.string.speakers),
+        0,
         component::onSpeakersTabClicked,
     )
 
     content(
         activeChild is HomeComponent.Child.Bookmarks,
-        Icons.Filled.Bookmarks,
-        Icons.Outlined.Bookmarks,
+        {
+            Icon(
+                imageVector = if (activeChild is HomeComponent.Child.Bookmarks) Icons.Filled.Bookmarks else Icons.Outlined.Bookmarks,
+                contentDescription = stringResource(Res.string.bookmarks),
+            )
+        },
         stringResource(Res.string.bookmarks),
+        upcomingBookmarksCount,
         component::onBookmarksTabClicked,
     )
 
+    val isAccountSelected = activeChild is HomeComponent.Child.Account
+    val userPhotoUrl = component.user?.photoUrl
     content(
-        activeChild is HomeComponent.Child.Venue,
-        Icons.Filled.LocationOn,
-        Icons.Outlined.LocationOn,
-        stringResource(Res.string.venue),
-        component::onVenueTabClicked,
+        isAccountSelected,
+        {
+            if (userPhotoUrl != null) {
+                AsyncImage(
+                    model = userPhotoUrl,
+                    contentDescription = "Account",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    imageVector = if (isAccountSelected) Icons.Filled.AccountCircle else Icons.Outlined.AccountCircle,
+                    contentDescription = "Account",
+                )
+            }
+        },
+        "Account",
+        0,
+        component::onAccountTabClicked,
     )
-
-//    content(
-//        activeChild is HomeComponent.Child.Recommendations,
-//        Icons.Filled.Search,
-//        Icons.Outlined.Search,
-//        stringResource(Res.string.gemini),
-//        component::onGetRecommendationsClicked,
-//    )
 }

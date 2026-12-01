@@ -1,17 +1,20 @@
+@file:OptIn(ExperimentalTime::class)
+
 import com.google.api.gax.core.FixedCredentialsProvider
 import com.google.auth.oauth2.GoogleCredentials
 import com.google.cloud.run.v2.Service
 import com.google.cloud.run.v2.ServiceName
 import com.google.cloud.run.v2.ServicesClient
 import com.google.cloud.run.v2.ServicesSettings
-import gratatouille.GTaskAction
-import kotlinx.datetime.Clock
+import gratatouille.tasks.GTask
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.io.ByteArrayInputStream
 import java.util.*
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
-@GTaskAction
+@GTask
 fun bumpCloudRunRevision(serviceName: String) {
     val servicesClient = ServicesClient.create(ServicesSettings.newBuilder()
         .setCredentialsProvider(
