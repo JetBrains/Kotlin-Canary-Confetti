@@ -59,9 +59,19 @@ fun ConferenceMaterialTheme(
             println(e)
         }
     }
+    SeedColorMaterialTheme(seedColor, shouldUseDarkTheme, colorStyle, content)
+}
+
+@Composable
+private fun SeedColorMaterialTheme(
+    seedColor: Color,
+    isDark: Boolean,
+    colorStyle: ColorStyle,
+    content: @Composable () -> Unit,
+) {
     val colorScheme = rememberDynamicColorScheme(
         primary = seedColor,
-        isDark = shouldUseDarkTheme,
+        isDark = isDark,
         isAmoled = false,
         style = colorStyle.toPaletteStyle(),
     )

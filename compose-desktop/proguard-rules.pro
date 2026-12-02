@@ -20,6 +20,7 @@
 # Keep all ServiceLoader-registered implementations
 -keep class * implements kotlinx.coroutines.CoroutineExceptionHandler { *; }
 -keep class * implements kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep class kotlinx.coroutines.JobSupport { *; }
 -keep class * implements com.arkivanov.decompose.mainthread.MainThreadChecker { *; }
 
 # Coil3
