@@ -55,3 +55,21 @@
 # SQLDelight
 -keep class app.cash.sqldelight.** { *; }
 -dontwarn app.cash.sqldelight.**
+
+# Koog
+-dontwarn io.opentelemetry.**
+-dontwarn com.google.auto.value.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.osgi.**
+
+# kotlin-logging
+-dontwarn ch.qos.logback.**
+
+# Apache
+-dontwarn com.aayushatharva.brotli4j.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.apache.commons.compress.**
+
+-dontwarn java.lang.invoke.MethodHandle
+-dontwarn androidx.compose.ui.window.LocalWindowKt
