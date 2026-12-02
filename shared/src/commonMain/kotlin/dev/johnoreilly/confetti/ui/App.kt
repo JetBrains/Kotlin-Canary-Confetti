@@ -272,7 +272,7 @@ private fun NavigationRail(component: HomeComponent) {
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
-        NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick ->
+        NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick, testTag ->
             val scale by animateFloatAsState(
                 targetValue = if (isSelected) 1.12f else 1.0f,
                 animationSpec = spring(
@@ -282,6 +282,7 @@ private fun NavigationRail(component: HomeComponent) {
                 label = "NavRailItemScale"
             )
             NavigationRailItem(
+                modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
                 selected = isSelected,
                 onClick = onClick,
                 icon = {
@@ -331,7 +332,7 @@ fun HazeBottomBar(
 
 @Composable
 private fun RowScope.BottomBarItems(component: HomeComponent) {
-    NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick ->
+    NavigationButtons(component = component) { isSelected, icon, text, badgeCount, onClick, testTag ->
         val scale by animateFloatAsState(
             targetValue = if (isSelected) 1.12f else 1.0f,
             animationSpec = spring(
@@ -341,6 +342,7 @@ private fun RowScope.BottomBarItems(component: HomeComponent) {
             label = "NavItemScale"
         )
         NavigationBarItem(
+            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
             selected = isSelected,
             onClick = onClick,
             icon = {
@@ -374,6 +376,7 @@ private fun <T> T.NavigationButtons(
         text: String,
         badgeCount: Int,
         onClick: () -> Unit,
+        testTag: String?,
     ) -> Unit,
 ) {
     val stack by component.stack.subscribeAsState()
@@ -391,6 +394,7 @@ private fun <T> T.NavigationButtons(
         stringResource(Res.string.schedule),
         0,
         component::onSessionsTabClicked,
+        "schedule"
     )
 
     content(
@@ -404,6 +408,7 @@ private fun <T> T.NavigationButtons(
         stringResource(Res.string.speakers),
         0,
         component::onSpeakersTabClicked,
+        "speakers"
     )
 
     content(
@@ -417,6 +422,7 @@ private fun <T> T.NavigationButtons(
         stringResource(Res.string.bookmarks),
         upcomingBookmarksCount,
         component::onBookmarksTabClicked,
+        "bookmarks"
     )
 
     val isAccountSelected = activeChild is HomeComponent.Child.Account
@@ -443,5 +449,6 @@ private fun <T> T.NavigationButtons(
         "Account",
         0,
         component::onAccountTabClicked,
+        "account"
     )
 }
