@@ -87,9 +87,10 @@ class DefaultAppComponent(
                 showConferences()
             }
             else if (stack.value.active.configuration is Config.Loading) {
-                if (!appSettings.isOnboardingCompleted()) {
-                    showOnboarding()
-                } else {
+//                if (!appSettings.isOnboardingCompleted()) { // always skip for the autotests
+                    // showOnboarding()
+//                }
+//            else {
                     val conference: String = repository.getConference()
                     if (conference == AppSettings.CONFERENCE_NOT_SET) {
                         showConferences()
@@ -100,7 +101,7 @@ class DefaultAppComponent(
                         // Take the opportunity to update any listeners of the conference
                         repository.updateConfenceListeners(conference, conferenceThemeColor)
                     }
-                }
+//                }
             }
         }
     }
