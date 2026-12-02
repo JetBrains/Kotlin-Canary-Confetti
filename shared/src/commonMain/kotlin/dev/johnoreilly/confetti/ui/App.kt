@@ -1,6 +1,7 @@
 package dev.johnoreilly.confetti.ui
 
 import dev.johnoreilly.confetti.ui.components.ConferenceComponents
+import dev.johnoreilly.confetti.ui.components.WithConferenceComponents
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -90,8 +91,15 @@ import dev.johnoreilly.confetti.utils.isExpanded
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-context(components: ConferenceComponents)
 fun App(component: DefaultAppComponent) {
+    WithConferenceComponents {
+        ConfettiApp(component)
+    }
+}
+
+@Composable
+context(components: ConferenceComponents)
+fun ConfettiApp(component: DefaultAppComponent) {
     Children(
         stack = component.stack,
         animation = stackAnimation(animator = fade() + scale())
