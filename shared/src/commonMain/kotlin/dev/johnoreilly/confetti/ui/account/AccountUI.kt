@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -161,6 +162,7 @@ fun AccountView(
                         subtitle = "Location and venue details",
                         icon = Icons.Outlined.LocationOn,
                         onClick = onVenueClicked,
+                        modifier = Modifier.testTag("venue"),
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -173,6 +175,7 @@ fun AccountView(
                     subtitle = "Change selected conference",
                     icon = Icons.Outlined.MeetingRoom,
                     onClick = onSwitchConferenceClicked,
+                    modifier = Modifier.testTag("switch_conference"),
                 )
 
                 HorizontalDivider(
@@ -185,6 +188,7 @@ fun AccountView(
                     subtitle = "Theme and notifications",
                     icon = Icons.Outlined.Settings,
                     onClick = onSettingsClicked,
+                    modifier = Modifier.testTag("settings"),
                 )
             }
         }
@@ -205,6 +209,7 @@ fun AccountView(
                 icon = Icons.Outlined.BugReport,
                 trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
                 onClick = { uriHandler.openUri("https://github.com/joreilly/Confetti/issues/new") },
+                modifier = Modifier.testTag("report_issue"),
             )
         }
 
@@ -225,6 +230,7 @@ fun AccountView(
         ) {
             AssistChip(
                 onClick = { uriHandler.openUri("https://kotlinlang.slack.com/archives/C051P2HUVKP") },
+                modifier = Modifier.testTag("slack"),
                 label = { Text("Slack") },
                 leadingIcon = {
                     Icon(
@@ -241,6 +247,7 @@ fun AccountView(
 
             AssistChip(
                 onClick = { uriHandler.openUri("https://github.com/joreilly/Confetti") },
+                modifier = Modifier.testTag("github"),
                 label = { Text("GitHub") },
                 leadingIcon = {
                     Icon(
@@ -369,6 +376,7 @@ private fun UserAccountCard(
 
                 OutlinedButton(
                     onClick = onSignOutClicked,
+                    modifier = Modifier.testTag("sign_out"),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
@@ -411,6 +419,7 @@ private fun UserAccountCard(
 
                 Button(
                     onClick = onSignInClicked,
+                    modifier = Modifier.testTag("sign_in"),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
