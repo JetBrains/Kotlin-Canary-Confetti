@@ -4,7 +4,7 @@ import com.apollographql.apollo.ApolloClient
 import com.apollographql.cache.normalized.FetchPolicy
 import com.apollographql.cache.normalized.fetchPolicy
 import com.apollographql.cache.normalized.memory.MemoryCacheFactory
-import com.apollographql.cache.normalized.normalizedCache
+import dev.johnoreilly.confetti.cache.Cache.cache
 import dev.johnoreilly.confetti.utils.MockGraphQLHttpInterceptor
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -23,7 +23,7 @@ class MockOfflineTest {
         // Unreachable address == no internet. Anything hitting the network here will fail.
         .serverUrl("http://localhost:1/graphql")
         .addHttpHeader("conference", conference)
-        .normalizedCache(MemoryCacheFactory())
+        .cache(MemoryCacheFactory())
         .autoPersistedQueries()
         .addHttpInterceptor(MockGraphQLHttpInterceptor())
         .build()

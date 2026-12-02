@@ -150,7 +150,6 @@ private fun ConferenceListContent(component: ConferencesComponent) {
 
                 is ConferencesComponent.Success -> {
                     LaunchedEffect(Unit) { println("Listview is loaded") }
-                    LazyColumn(Modifier.padding(it).testTag("conference_list")) {
                     val filteredConferenceListByYear = if (searchQuery.isBlank()) {
                         uiState1.conferenceListByYear
                     } else {
@@ -164,7 +163,7 @@ private fun ConferenceListContent(component: ConferencesComponent) {
                     }
 
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("conference_list"),
                         contentPadding = PaddingValues(bottom = 16.dp + navigationBarsPadding)
                     ) {
                         filteredConferenceListByYear.keys.sortedDescending().forEach { year ->
@@ -190,8 +189,7 @@ private fun ConferenceListContent(component: ConferencesComponent) {
                 }
             }
         }
-            }
-        }
+    }
 }
 
 

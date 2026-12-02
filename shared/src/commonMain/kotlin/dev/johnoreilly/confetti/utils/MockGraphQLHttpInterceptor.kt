@@ -54,7 +54,7 @@ internal class MockGraphQLHttpInterceptor : HttpInterceptor {
      * body, so both are handled.
      */
     private fun HttpRequest.operationName(): String? = when (method) {
-        HttpMethod.Post -> {
+        HttpMethod.Post, HttpMethod.Query -> {
             val body = body ?: return null
             val text = Buffer().also { body.writeTo(it) }.readUtf8()
             runCatching { lenientJson.parseToJsonElement(text).jsonObject }
